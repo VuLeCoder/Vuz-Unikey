@@ -53,6 +53,7 @@ private:
     std::vector<SyllableChar> parse_u32(const std::u32string& u32) const;
 
     // Apply Telex/VNI/VIQR keystroke to current syllable
+    static bool can_be_telex_syllable(const std::vector<SyllableChar>& chars);
     bool try_apply_key(std::vector<SyllableChar>& chars, char ch);
     bool try_apply_tone(std::vector<SyllableChar>& chars, int tone, char raw_ch);
     bool try_apply_mark(std::vector<SyllableChar>& chars, int target_kind, char raw_ch);

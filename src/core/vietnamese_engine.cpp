@@ -17,6 +17,22 @@ bool is_vowel_base(char32_t base) {
            base == 'o' || base == 'u' || base == 'y';
 }
 
+bool is_valid_onset(const std::string& onset) {
+    static const std::unordered_set<std::string> kValidOnsets = {
+        "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh",
+        "l", "m", "n", "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t",
+        "th", "tr", "v", "x"
+    };
+    return kValidOnsets.contains(onset);
+}
+
+bool is_valid_coda(const std::string& coda) {
+    static const std::unordered_set<std::string> kValidCodas = {
+        "", "c", "ch", "m", "n", "ng", "nh", "p", "t"
+    };
+    return kValidCodas.contains(coda);
+}
+
 bool is_telex_tone(char ch, int& tone) {
     switch (std::tolower(static_cast<unsigned char>(ch))) {
         case 's': tone = 1; return true;
@@ -362,6 +378,34 @@ bool VietnameseEngine::try_apply_mark(std::vector<SyllableChar>& chars, int targ
     return false;
 }
 
+bool VietnameseEngine::can_be_telex_syllable(const std::vector<SyllableChar>& chars) {
+    auto vowel = std::find_if(chars.begin(), chars.end(), [](const auto& c) {
+        return is_vowel_base(c.base);
+    });
+    if (vowel == chars.end()) return true;
+
+    std::string onset;
+    for (auto ch = chars.begin(); ch != vowel; ++ch) {
+        if (ch->base == 'd' && ch->mark == 4) {
+            onset += "đ";
+        } else {
+            onset.push_back(static_cast<char>(ch->base));
+        }
+    }
+    if (onset == "q" && vowel->base == 'u') onset = "qu";
+    if (!is_valid_onset(onset)) return false;
+
+    auto coda_start = std::find_if_not(vowel, chars.end(), [](const auto& c) {
+        return is_vowel_base(c.base);
+    });
+    std::string coda;
+    for (auto ch = coda_start; ch != chars.end(); ++ch) {
+        coda.push_back(static_cast<char>(ch->base));
+    }
+    // Every prefix of an allowed coda is itself an allowed coda.
+    return is_valid_coda(coda);
+}
+
 bool VietnameseEngine::try_apply_key(std::vector<SyllableChar>& chars, char ch) {
     char lower = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     int tone = 0;
@@ -520,13 +564,23 @@ EngineUpdate VietnameseEngine::process_key(char ch) {
     }
 
     std::vector<SyllableChar> chars = parse_u32(committed_u32_);
-    bool applied = try_apply_key(chars, ch);
+    const bool restore_telex = config_.input_method == InputMethod::Telex &&
+                               config_.spell_check && config_.auto_restore_non_vn;
+    bool applied = (!restore_telex || can_be_telex_syllable(chars)) && try_apply_key(chars, ch);
     if (!applied) {
         SyllableChar sc;
         sc.base = static_cast<char32_t>(std::tolower(static_cast<unsigned char>(ch)));
         sc.is_upper = std::isupper(static_cast<unsigned char>(ch)) != 0;
         chars.push_back(sc);
         reposition_tone(chars);
+    }
+
+    if (restore_telex && !can_be_telex_syllable(chars) &&
+        std::any_of(chars.begin(), chars.end(), [](const auto& c) { return c.mark != 0 || c.tone != 0; })) {
+        committed_u32_ = CharsetConverter::utf8_to_u32(raw_keys_);
+        restored_raw_ = true;
+        standalone_w_ = false;
+        return make_diff_update(old_u32, committed_u32_, false);
     }
 
     committed_u32_ = build_u32(chars);
@@ -543,6 +597,7 @@ EngineUpdate VietnameseEngine::process_backspace() {
     if (!raw_keys_.empty()) {
         raw_keys_.pop_back();
     }
+    restored_raw_ = false;
     if (committed_u32_.empty()) {
         reset();
     }
@@ -600,12 +655,7 @@ bool VietnameseEngine::is_valid_vietnamese_syllable(const std::u32string& word) 
         ++pos;
     }
 
-    static const std::unordered_set<std::string> kValidOnsets = {
-        "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh",
-        "l", "m", "n", "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t",
-        "th", "tr", "v", "x"
-    };
-    if (kValidOnsets.find(onset) == kValidOnsets.end()) {
+    if (!is_valid_onset(onset)) {
         return false;
     }
 
@@ -622,6 +672,11 @@ bool VietnameseEngine::is_valid_vietnamese_syllable(const std::u32string& word) 
     if (vowel_len == 0 || vowel_len > 3) {
         return false;
     }
+    if (vowel_len >= 2 && chars[vowel_start].base == 'u' && chars[vowel_start].mark == 0 &&
+        chars[vowel_start + 1].base == 'o' && chars[vowel_start + 1].mark == 0) {
+        // Bare "uo" can become "uô" or "ươ" while typing.
+        return false;
+    }
 
     // Extract coda (final consonant)
     std::string coda;
@@ -633,10 +688,7 @@ bool VietnameseEngine::is_valid_vietnamese_syllable(const std::u32string& word) 
         ++pos;
     }
 
-    static const std::unordered_set<std::string> kValidCodas = {
-        "", "c", "ch", "m", "n", "ng", "nh", "p", "t"
-    };
-    if (kValidCodas.find(coda) == kValidCodas.end()) {
+    if (!is_valid_coda(coda)) {
         return false;
     }
 

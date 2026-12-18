@@ -143,6 +143,36 @@ void test_backspace_handling() {
     std::cout << "[PASS] test_backspace_handling\n";
 }
 
+void test_telex_live_english() {
+    VietnameseEngine eng;
+
+    for (const std::string word : {"clear", "CLEAR", "codex", "rename", "hogr",
+                                   "screen", "code", "readme", "editor", "folder",
+                                   "server", "word", "work", "windows", "linux",
+                                   "struct", "hello", "world", "debug"}) {
+        eng.reset();
+        CHECK_EQ(simulate_direct_typing(eng, word), word);
+    }
+
+    eng.reset();
+    CHECK_EQ(simulate_direct_typing(eng, "codex rename hogr cursor or"), "codex rename hogr cursor ỏ");
+    eng.reset();
+    CHECK_EQ(simulate_direct_typing(eng, "quas gias muoons nuowcs tieengs ngoaif"),
+             "quá giá muốn nước tiếng ngoài");
+
+    eng.reset();
+    CHECK_EQ(simulate_direct_typing(eng, "ork"), "ork");
+    CHECK_EQ(eng.process_backspace().backspace_count, 1);
+    CHECK_EQ(eng.process_backspace().backspace_count, 1);
+    CHECK_EQ(eng.process_key('r').commit_text, "ỏ");
+
+    eng.reset();
+    UnikeyConfig cfg;
+    cfg.auto_restore_non_vn = false;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "clear"), "clẻa");
+}
+
 void test_charset_converter() {
     std::string utf8 = "Tiếng Việt Nam Đẹp";
     std::string tcvn3 = CharsetConverter::convert(utf8, Charset::Unicode, Charset::Tcvn3);
@@ -168,6 +198,7 @@ int main() {
     test_telex_classic_tone_and_undo();
     test_vni_and_viqr();
     test_auto_restore_and_macros();
+    test_telex_live_english();
     test_backspace_handling();
     test_charset_converter();
     std::cout << "All Unikey Ubuntu tests passed!\n";
