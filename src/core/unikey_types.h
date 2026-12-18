@@ -43,6 +43,7 @@ struct UnikeyConfig {
 struct EngineUpdate {
     bool handled = false;
     int backspace_count = 0;   // Number of Unicode codepoints to delete before cursor
+    std::string replaced_utf8; // Expected suffix before the cursor for Hybrid edits
     std::string commit_text;   // Text to commit (already converted to target Charset)
     std::string preedit_text;  // Full current word (used only in Preedit mode)
     bool word_finished = false;

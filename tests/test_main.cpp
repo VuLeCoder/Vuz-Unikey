@@ -27,6 +27,11 @@ std::string simulate_direct_typing(VietnameseEngine& engine, const std::string& 
             screen_buf.push_back(static_cast<char32_t>(static_cast<unsigned char>(ch)));
             continue;
         }
+        if (engine.config().output_mode == OutputMode::DirectHybrid &&
+            engine.config().charset == Charset::Unicode) {
+            CHECK_EQ(upd.replaced_utf8, CharsetConverter::u32_to_utf8(
+                screen_buf.substr(screen_buf.size() - upd.backspace_count)));
+        }
         for (int i = 0; i < upd.backspace_count; ++i) {
             assert(!screen_buf.empty() && "Backspace count exceeded buffer size!");
             screen_buf.pop_back();

@@ -1,0 +1,52 @@
+#include "platform/key_sender.h"
+#include <cstdlib>
+
+// Mock the IBus client without injecting keys into the desktop.
+static IBusText* surrounding;
+static guint cursor = 4, anchor = 4;
+static int deletes, forwards;
+
+void ibus_engine_get_surrounding_text(IBusEngine*, IBusText** text, guint* pos, guint* sel) {
+    *text = surrounding;
+    *pos = cursor;
+    *sel = anchor;
+}
+
+void ibus_engine_delete_surrounding_text(IBusEngine*, gint offset, guint count) {
+    if (offset != -2 || count != 2) std::abort();
+    ++deletes;
+}
+
+void ibus_engine_forward_key_event(IBusEngine*, guint key, guint, guint) {
+    if (key != IBUS_KEY_BackSpace) std::abort();
+    ++forwards;
+}
+
+int main() {
+    ibus_init();
+    IBusEngine client{};
+    client.client_capabilities = IBUS_CAP_SURROUNDING_TEXT;
+    surrounding = ibus_text_new_from_string("viêt sau");
+    unikey::KeySender sender;
+    unikey::EngineUpdate edit;
+    edit.backspace_count = 2;
+    edit.replaced_utf8 = "êt";
+    auto check = [&](bool direct) {
+        deletes = forwards = 0;
+        if (sender.send_backspaces(&client, unikey::OutputMode::DirectHybrid, edit) ||
+            deletes != (direct ? 1 : 0) || forwards != (direct ? 0 : 4))
+            std::abort();
+    };
+    check(true);
+    anchor = 2;
+    check(false);
+    anchor = cursor = 99;
+    check(false);
+    anchor = cursor = 4;
+    edit.replaced_utf8 = "et";
+    check(false);
+    edit.replaced_utf8 = "êt";
+    client.client_capabilities = 0;
+    check(false);
+    g_object_unref(surrounding);
+}

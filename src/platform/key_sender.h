@@ -17,10 +17,8 @@ public:
     // Initialize uinput and X11 XTest backends if available
     void init();
 
-    // Send N BackSpaces using the best available backend for the given OutputMode
-    // Returns true if BackSpaces were sent via external/surrounding mechanism,
-    // false if caller should fallback to Preedit.
-    bool send_backspaces(IBusEngine* engine, int count, OutputMode mode, int delay_us);
+    // True only when synthetic key events must return through process_key_event.
+    bool send_backspaces(IBusEngine* engine, OutputMode mode, const EngineUpdate& update);
 
     bool is_uinput_available() const { return uinput_fd_ >= 0; }
     bool is_xtest_available() const { return x11_display_ != nullptr; }

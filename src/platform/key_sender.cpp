@@ -126,62 +126,49 @@ bool KeySender::send_xtest_backspaces(int count) {
         XTestFakeKeyEvent(dpy, kc, True, CurrentTime);
         XTestFakeKeyEvent(dpy, kc, False, CurrentTime);
     }
-    XSync(dpy, False);
+    XFlush(dpy);
     return true;
 }
 
-bool KeySender::send_backspaces(IBusEngine* engine, int count, OutputMode mode, int delay_us) {
-    if (count <= 0) return true;
+static bool matches_surrounding(IBusEngine* engine, const EngineUpdate& update) {
+    if (update.replaced_utf8.empty() ||
+        !(engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT)) return false;
 
-    if (mode == OutputMode::Preedit) {
+    IBusText* text = nullptr;
+    guint cursor = 0, anchor = 0;
+    ibus_engine_get_surrounding_text(engine, &text, &cursor, &anchor);
+    const auto count = static_cast<guint>(update.backspace_count);
+    if (!text || cursor != anchor || cursor < count ||
+        cursor > ibus_text_get_length(text)) return false;
+
+    const char* start = g_utf8_offset_to_pointer(ibus_text_get_text(text), cursor - count);
+    return g_str_has_prefix(start, update.replaced_utf8.c_str());
+}
+
+bool KeySender::send_backspaces(IBusEngine* engine, OutputMode mode, const EngineUpdate& update) {
+    const int count = update.backspace_count;
+    if (count <= 0 || mode == OutputMode::Preedit) return false;
+
+    if (mode == OutputMode::SurroundingText ||
+        (mode == OutputMode::DirectHybrid && matches_surrounding(engine, update))) {
+        ibus_engine_delete_surrounding_text(engine, -count, static_cast<guint>(count));
         return false;
     }
 
-    if (mode == OutputMode::SurroundingText) {
-        ibus_engine_delete_surrounding_text(engine, -count, static_cast<guint>(count));
-        return true;
-    }
-
-    if (mode == OutputMode::ForwardKey) {
-        for (int i = 0; i < count; ++i) {
-            ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, 0);
-            ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, IBUS_RELEASE_MASK);
-        }
-        if (delay_us > 0) usleep(static_cast<useconds_t>(delay_us));
-        return true;
-    }
-
-    // OutputMode::DirectHybrid:
-    // On Wayland: prefer uinput -> fallback ForwardKey
-    // On X11: prefer XTest -> uinput -> ForwardKey
-    bool sent = false;
-    if (is_wayland_) {
-        if (is_uinput_available()) {
-            sent = send_uinput_backspaces(count);
-        } else if (is_xtest_available()) {
-            // Note: XTest only works for XWayland windows on Wayland,
-            // so ForwardKey is safer if uinput is unavailable on Wayland
-            sent = false;
-        }
-    } else {
-        if (is_xtest_available()) {
-            sent = send_xtest_backspaces(count);
-        } else if (is_uinput_available()) {
-            sent = send_uinput_backspaces(count);
+    if (mode == OutputMode::DirectHybrid) {
+        if (!is_wayland_ && is_xtest_available()) {
+            if (send_xtest_backspaces(count)) return true;
+        } else if (is_uinput_available() && send_uinput_backspaces(count)) {
+            return true;
         }
     }
 
-    if (!sent) {
-        for (int i = 0; i < count; ++i) {
-            ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, 0);
-            ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, IBUS_RELEASE_MASK);
-        }
+    // ForwardKey and CommitText are ordered on the same IBus connection.
+    for (int i = 0; i < count; ++i) {
+        ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, 0);
+        ibus_engine_forward_key_event(engine, IBUS_KEY_BackSpace, 14, IBUS_RELEASE_MASK);
     }
-
-    if (delay_us > 0) {
-        usleep(static_cast<useconds_t>(delay_us));
-    }
-    return true;
+    return false;
 }
 
 std::string KeySender::active_backend_name(OutputMode mode) const {

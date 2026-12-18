@@ -159,6 +159,7 @@ static void ibus_unikey_engine_enable(IBusEngine* engine) {
     IBusUnikeyEngine* self = reinterpret_cast<IBusUnikeyEngine*>(engine);
     ibus_engine_register_properties(engine, self->state->prop_list);
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->enable(engine);
+    ibus_engine_get_surrounding_text(engine, nullptr, nullptr, nullptr);
 }
 
 static void cancel_pending_commit(EngineState* st) {
@@ -265,27 +266,23 @@ static gboolean on_pending_commit_timeout(gpointer user_data) {
     return G_SOURCE_REMOVE;
 }
 
-static void schedule_external_backspaces(IBusUnikeyEngine* self,
-                                         int bs_count,
-                                         const std::string& commit_text,
-                                         bool enter_after) {
+static bool defer_for_backspaces(IBusUnikeyEngine* self, const unikey::EngineUpdate& update,
+                                  const std::string& commit_text, bool enter_after) {
     EngineState* st = self->state;
-    IBusEngine* engine = IBUS_ENGINE(self);
+    if (!st->key_sender.send_backspaces(IBUS_ENGINE(self), st->config.output_mode, update))
+        return false;
 
-    st->pending_synthetic_bs += bs_count;
+    st->pending_synthetic_bs += update.backspace_count;
     st->last_synthetic_bs_time = std::chrono::steady_clock::now();
     st->pending_commit_text = commit_text;
     st->pending_enter_after_commit = enter_after;
-
-    // Send BackSpaces without blocking process_key_event; commit_text will be
-    // sent right after the synthetic BackSpaces pass through process_key_event.
-    st->key_sender.send_backspaces(engine, bs_count, st->config.output_mode, 0);
 
     if (st->pending_commit_timer_id != 0) {
         g_source_remove(st->pending_commit_timer_id);
     }
     // Safety fallback timeout (60ms) in case any synthetic BackSpace is dropped
     st->pending_commit_timer_id = g_timeout_add(60, on_pending_commit_timeout, self);
+    return true;
 }
 
 static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval) {
@@ -309,14 +306,7 @@ static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval) {
         if (upd.handled && upd.backspace_count > 0) {
             std::string without_nl = upd.commit_text;
             if (!without_nl.empty() && without_nl.back() == '\n') without_nl.pop_back();
-            bool uses_external = (st->config.output_mode == unikey::OutputMode::DirectHybrid) &&
-                                 (st->key_sender.is_uinput_available() || st->key_sender.is_xtest_available());
-            if (uses_external) {
-                schedule_external_backspaces(self, upd.backspace_count, without_nl, true);
-                return TRUE;
-            }
-            st->key_sender.send_backspaces(engine, upd.backspace_count,
-                                           st->config.output_mode, st->config.backspace_delay_us);
+            if (defer_for_backspaces(self, upd, without_nl, true)) return TRUE;
             if (!without_nl.empty()) {
                 ibus_engine_commit_text(engine, ibus_text_new_from_string(without_nl.c_str()));
             }
@@ -357,16 +347,8 @@ static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval) {
     }
 
     // Direct Mode (Zero underline!)
-    if (upd.backspace_count > 0) {
-        bool uses_external = (st->config.output_mode == unikey::OutputMode::DirectHybrid) &&
-                             (st->key_sender.is_uinput_available() || st->key_sender.is_xtest_available());
-        if (uses_external) {
-            schedule_external_backspaces(self, upd.backspace_count, upd.commit_text, false);
-            return TRUE;
-        }
-        st->key_sender.send_backspaces(engine, upd.backspace_count,
-                                       st->config.output_mode, st->config.backspace_delay_us);
-    }
+    if (upd.backspace_count > 0 && defer_for_backspaces(self, upd, upd.commit_text, false))
+        return TRUE;
 
     if (!upd.commit_text.empty()) {
         ibus_engine_commit_text(engine, ibus_text_new_from_string(upd.commit_text.c_str()));

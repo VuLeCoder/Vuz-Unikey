@@ -67,6 +67,11 @@ add_executable(unikey_tests
 target_link_libraries(unikey_tests PRIVATE unikey_core)
 add_test(NAME unikey_core_tests COMMAND unikey_tests)
 
+add_executable(key_sender_tests tests/test_key_sender.cpp src/platform/key_sender.cpp)
+target_include_directories(key_sender_tests PRIVATE ${IBUS_INCLUDE_DIRS} ${X11_INCLUDE_DIRS} ${XTST_INCLUDE_DIRS})
+target_link_libraries(key_sender_tests PRIVATE unikey_core ${IBUS_LIBRARIES} ${X11_LIBRARIES} ${XTST_LIBRARIES})
+add_test(NAME key_sender_tests COMMAND key_sender_tests)
+
 # Install rules
 install(TARGETS ibus-engine-unikey-ubuntu
     RUNTIME DESTINATION libexec
