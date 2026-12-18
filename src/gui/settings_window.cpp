@@ -252,7 +252,7 @@ GtkWidget* create_settings_window() {
     GtkWidget* btn_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(main_box), btn_box, FALSE, FALSE, 0);
 
-    GtkWidget* btn_toolkit = gtk_button_new_with_label("Công cụ chuyển mã (Ctrl+Shift+F6)");
+    GtkWidget* btn_toolkit = gtk_button_new_with_label("Công cụ chuyển mã");
     g_signal_connect(btn_toolkit, "clicked", G_CALLBACK(on_open_toolkit), nullptr);
     gtk_box_pack_start(GTK_BOX(btn_box), btn_toolkit, FALSE, FALSE, 0);
 

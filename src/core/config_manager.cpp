@@ -87,13 +87,6 @@ bool ConfigManager::save_config(const UnikeyConfig& cfg) {
 std::unordered_map<std::string, std::string> ConfigManager::load_macros() {
     std::unordered_map<std::string, std::string> macros;
     std::ifstream in(macros_file_path());
-    if (!in.is_open()) {
-        // Default helpful macros (user can edit/clear in GUI)
-        macros["vn"] = "Việt Nam";
-        macros["hn"] = "Hà Nội";
-        macros["hcm"] = "Hồ Chí Minh";
-        return macros;
-    }
 
     std::string line;
     while (std::getline(in, line)) {

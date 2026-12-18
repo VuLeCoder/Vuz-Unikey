@@ -103,7 +103,7 @@ static void build_properties(IBusUnikeyEngine* self) {
     // Toolkit & Settings
     ibus_prop_list_append(st->prop_list, ibus_property_new(
         "unikey.toolkit", PROP_TYPE_NORMAL,
-        ibus_text_new_from_string("Công cụ chuyển mã (Ctrl+Shift+F6)"),
+        ibus_text_new_from_string("Công cụ chuyển mã"),
         nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, nullptr));
 
     ibus_prop_list_append(st->prop_list, ibus_property_new(
@@ -392,13 +392,6 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
     bool has_ctrl = (state & IBUS_CONTROL_MASK) != 0;
     bool has_alt = (state & IBUS_MOD1_MASK) != 0;
     bool has_super = (state & IBUS_SUPER_MASK) != 0;
-    bool has_shift = (state & IBUS_SHIFT_MASK) != 0;
-
-    // Handle Ctrl+Shift+F6 -> Launch Unikey Toolkit
-    if (!is_release && has_ctrl && has_shift && keyval == IBUS_KEY_F6) {
-        launch_gui("--toolkit");
-        return TRUE;
-    }
 
     if (is_release) {
         return FALSE;

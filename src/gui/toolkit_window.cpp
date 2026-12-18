@@ -89,8 +89,8 @@ GtkWidget* create_toolkit_window(bool quit_on_close) {
     w->quit_on_close = quit_on_close;
 
     w->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(w->window), "Unikey Toolkit (Ctrl+Shift+F6)");
-    gtk_window_set_default_size(GTK_WINDOW(w->window), 440, 380);
+    gtk_window_set_title(GTK_WINDOW(w->window), "UniKey Toolkit");
+    gtk_window_set_default_size(GTK_WINDOW(w->window), 520, 460);
     gtk_container_set_border_width(GTK_CONTAINER(w->window), 12);
 
     g_signal_connect(w->window, "destroy", G_CALLBACK(+[](GtkWidget*, gpointer data) {
@@ -102,6 +102,16 @@ GtkWidget* create_toolkit_window(bool quit_on_close) {
 
     GtkWidget* main_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_container_add(GTK_CONTAINER(w->window), main_box);
+
+    GtkWidget* help = gtk_label_new(
+        "Chọn bảng mã của văn bản và bảng mã muốn chuyển sang. "
+        "Để chỉ đổi hoa/thường hoặc bỏ dấu trong văn bản Unicode, chọn Unicode ở cả hai mục.\n\n"
+        "Dán văn bản vào ô bên dưới rồi chọn «Chuyển văn bản ở trên» để xem kết quả. "
+        "Hoặc sao chép văn bản, chọn «Chuyển mã Clipboard» rồi dán kết quả vào ứng dụng cần dùng.");
+    gtk_label_set_xalign(GTK_LABEL(help), 0.0);
+    gtk_label_set_line_wrap(GTK_LABEL(help), TRUE);
+    gtk_label_set_max_width_chars(GTK_LABEL(help), 60);
+    gtk_box_pack_start(GTK_BOX(main_box), help, FALSE, FALSE, 0);
 
     GtkWidget* grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
