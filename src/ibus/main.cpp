@@ -45,21 +45,21 @@ int main(int argc, char* argv[]) {
     } else {
         IBusComponent* component = ibus_component_new(
             "org.freedesktop.IBus.UnikeyUbuntu",
-            "Unikey Ubuntu",
-            "0.1.0",
+            "Bộ gõ tiếng Việt Vuz Unikey",
+            UNIKEY_VERSION,
             "MIT",
-            "Unikey Ubuntu",
-            "https://github.com/unikey-ubuntu",
+            "VuzLe",
+            "https://github.com/VuLeCoder/Vuz-Unikey",
             "",
             "unikey-ubuntu");
         ibus_component_add_engine(component,
             ibus_engine_desc_new(
                 "unikey-ubuntu",
-                "Unikey Ubuntu (Direct No-Underline)",
-                "Vietnamese Input Method like Unikey Windows",
+                "Vuz Unikey",
+                "Bộ gõ Tiếng Việt kiểu Unikey Windows",
                 "vi",
                 "MIT",
-                "Unikey Ubuntu",
+                "VuzLe",
                 "",
                 "us"));
         ibus_bus_register_component(g_bus, component);

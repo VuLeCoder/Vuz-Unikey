@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(unikey-ubuntu VERSION 0.1.0 LANGUAGES CXX)
+project(vuz-unikey VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,6 +41,7 @@ target_link_libraries(ibus-engine-unikey-ubuntu PRIVATE
     ${XTST_LIBRARIES}
 )
 target_compile_definitions(ibus-engine-unikey-ubuntu PRIVATE
+    UNIKEY_VERSION="${PROJECT_VERSION}"
     UNIKEY_DATA_DIR="${CMAKE_INSTALL_PREFIX}/share/unikey-ubuntu"
     UNIKEY_BIN_DIR="${CMAKE_INSTALL_PREFIX}/bin"
 )

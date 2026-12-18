@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <component>
     <name>org.freedesktop.IBus.UnikeyUbuntu</name>
-    <description>Unikey Ubuntu Input Method</description>
+    <description>Bộ gõ tiếng Việt Vuz Unikey</description>
     <exec>/usr/local/libexec/ibus-engine-unikey-ubuntu --ibus</exec>
-    <version>0.1.0</version>
-    <author>Unikey Ubuntu Contributors</author>
+    <version>1.0.0</version>
+    <author>VuzLe</author>
     <license>MIT</license>
-    <homepage>https://github.com/unikey-ubuntu</homepage>
+    <homepage>https://github.com/VuLeCoder/Vuz-Unikey</homepage>
     <textdomain>unikey-ubuntu</textdomain>
     <engines>
         <engine>
             <name>unikey-ubuntu</name>
             <language>vi</language>
             <license>MIT</license>
-            <author>Unikey Ubuntu Contributors</author>
+            <author>VuzLe</author>
             <layout>us</layout>
-            <longname>Unikey Ubuntu (Không gạch chân)</longname>
-            <description>Bộ gõ Tiếng Việt kiểu Unikey Windows (Direct No-Underline)</description>
+            <longname>Vuz Unikey</longname>
+            <description>Bộ gõ Tiếng Việt kiểu Unikey Windows</description>
             <icon>preferences-desktop-keyboard</icon>
             <rank>99</rank>
             <setup>/usr/local/bin/unikey-ubuntu-gui --settings</setup>

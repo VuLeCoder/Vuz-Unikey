@@ -127,7 +127,7 @@ GtkWidget* create_settings_window() {
     auto macros = ConfigManager::load_macros();
 
     w->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(w->window), "Unikey Ubuntu - Bảng điều khiển");
+    gtk_window_set_title(GTK_WINDOW(w->window), "Vuz Unikey - Bảng điều khiển");
     gtk_window_set_default_size(GTK_WINDOW(w->window), 460, 440);
     gtk_container_set_border_width(GTK_CONTAINER(w->window), 12);
 

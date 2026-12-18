@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=Unikey Ubuntu
-Comment=Bảng điều khiển bộ gõ Tiếng Việt Unikey Ubuntu
+Name=Vuz Unikey
+Comment=Bảng điều khiển bộ gõ tiếng Việt trên Ubuntu
 Exec=unikey-ubuntu-gui --settings
 Icon=preferences-desktop-keyboard
 Terminal=false

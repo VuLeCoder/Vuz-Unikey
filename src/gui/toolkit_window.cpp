@@ -89,7 +89,7 @@ GtkWidget* create_toolkit_window(bool quit_on_close) {
     w->quit_on_close = quit_on_close;
 
     w->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(w->window), "UniKey Toolkit");
+    gtk_window_set_title(GTK_WINDOW(w->window), "Vuz Unikey - Công cụ chuyển mã");
     gtk_window_set_default_size(GTK_WINDOW(w->window), 440, 380);
     gtk_container_set_border_width(GTK_CONTAINER(w->window), 12);
 

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
 
-echo "==> Building Unikey Ubuntu..."
+echo "==> Building Vuz Unikey..."
 cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_DIR" -j"$(nproc)"
 
@@ -29,4 +29,4 @@ echo ""
 echo "Cài đặt hoàn tất!"
 echo "Lưu ý:"
 echo "1. Nếu bạn vừa được thêm vào nhóm 'input', hãy Đăng xuất (Log out) và Đăng nhập lại để uinput có hiệu lực trên Wayland."
-echo "2. Vào Settings -> Keyboard -> Input Sources -> Add '+' -> Vietnamese -> chọn 'Unikey Ubuntu (Không gạch chân)'."
+echo "2. Vào Settings -> Keyboard -> Input Sources -> Add '+' -> Vietnamese -> chọn 'Vuz Unikey'."
