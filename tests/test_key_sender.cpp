@@ -5,6 +5,7 @@
 static IBusText* surrounding;
 static guint cursor = 4, anchor = 4;
 static int deletes, forwards;
+static guint expected_count;
 
 void ibus_engine_get_surrounding_text(IBusEngine*, IBusText** text, guint* pos, guint* sel) {
     *text = surrounding;
@@ -13,7 +14,7 @@ void ibus_engine_get_surrounding_text(IBusEngine*, IBusText** text, guint* pos, 
 }
 
 void ibus_engine_delete_surrounding_text(IBusEngine*, gint offset, guint count) {
-    if (offset != -2 || count != 2) std::abort();
+    if (offset != -static_cast<int>(count) || count != expected_count) std::abort();
     ++deletes;
 }
 
@@ -33,8 +34,9 @@ int main() {
     edit.replaced_utf8 = "êt";
     auto check = [&](bool direct) {
         deletes = forwards = 0;
+        expected_count = edit.backspace_count;
         if (sender.send_backspaces(&client, unikey::OutputMode::DirectHybrid, edit) ||
-            deletes != (direct ? 1 : 0) || forwards != (direct ? 0 : 4))
+            deletes != (direct ? 1 : 0) || forwards != (direct ? 0 : 2 * edit.backspace_count))
             std::abort();
     };
     check(true);
@@ -47,6 +49,26 @@ int main() {
     check(false);
     edit.replaced_utf8 = "êt";
     client.client_capabilities = 0;
+    check(false);
+    g_object_unref(surrounding);
+
+    client.client_capabilities = IBUS_CAP_SURROUNDING_TEXT;
+    surrounding = ibus_text_new_from_string("pa");
+    anchor = cursor = 2;
+    edit.backspace_count = 1;
+    edit.replaced_utf8 = "a";
+    edit.commit_text = "á";
+    edit.preedit_text = "pá";
+    check(true);
+    g_object_unref(surrounding);
+
+    // The client has echoed the deletion, but not the new accented vowel.
+    surrounding = ibus_text_new_from_string("p");
+    anchor = cursor = 1;
+    edit.replaced_utf8 = "á";
+    edit.commit_text = "as";
+    edit.preedit_text = "pas";
+    check(true);
     check(false);
     g_object_unref(surrounding);
 }

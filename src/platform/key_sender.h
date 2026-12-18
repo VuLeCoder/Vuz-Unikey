@@ -16,6 +16,7 @@ public:
 
     // Initialize uinput and X11 XTest backends if available
     void init();
+    void reset_replacement() { last_replacement_.clear(); }
 
     // True only when synthetic key events must return through process_key_event.
     bool send_backspaces(IBusEngine* engine, OutputMode mode, const EngineUpdate& update);
@@ -31,6 +32,10 @@ private:
     void* x11_display_ = nullptr; // Display* (kept void* to avoid X11 header pollution)
     unsigned int x11_bs_keycode_ = 0;
     bool is_wayland_ = false;
+
+    std::string last_replacement_;
+    guint replacement_start_ = 0;
+    bool matches_surrounding(IBusEngine* engine, const EngineUpdate& update);
 
     bool init_uinput();
     bool init_xtest();

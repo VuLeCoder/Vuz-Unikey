@@ -7,6 +7,7 @@
 #include <linux/uinput.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <utility>
 
 #include <X11/Xlib.h>
 #include <X11/extensions/XTest.h>
@@ -130,7 +131,9 @@ bool KeySender::send_xtest_backspaces(int count) {
     return true;
 }
 
-static bool matches_surrounding(IBusEngine* engine, const EngineUpdate& update) {
+bool KeySender::matches_surrounding(IBusEngine* engine, const EngineUpdate& update) {
+    const auto previous_commit = std::move(last_replacement_);
+    last_replacement_.clear();
     if (update.replaced_utf8.empty() ||
         !(engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT)) return false;
 
@@ -138,11 +141,25 @@ static bool matches_surrounding(IBusEngine* engine, const EngineUpdate& update) 
     guint cursor = 0, anchor = 0;
     ibus_engine_get_surrounding_text(engine, &text, &cursor, &anchor);
     const auto count = static_cast<guint>(update.backspace_count);
-    if (!text || cursor != anchor || cursor < count ||
-        cursor > ibus_text_get_length(text)) return false;
+    if (!text || cursor != anchor || cursor > ibus_text_get_length(text)) return false;
 
-    const char* start = g_utf8_offset_to_pointer(ibus_text_get_text(text), cursor - count);
-    return g_str_has_prefix(start, update.replaced_utf8.c_str());
+    const char* begin = ibus_text_get_text(text);
+    bool matches = cursor >= count && g_str_has_prefix(
+        g_utf8_offset_to_pointer(begin, cursor - count), update.replaced_utf8.c_str());
+
+    // IBus applies deletion to its cache before the client echoes the commit.
+    // For pa -> pá -> pas the cache can still end at p on the second edit.
+    if (!matches && cursor == replacement_start_ && previous_commit == update.replaced_utf8 &&
+        !update.word_finished && update.preedit_text.size() > update.commit_text.size()) {
+        const auto prefix_size = update.preedit_text.size() - update.commit_text.size();
+        const char* end = g_utf8_offset_to_pointer(begin, cursor);
+        matches = static_cast<size_t>(end - begin) >= prefix_size &&
+                  std::memcmp(end - prefix_size, update.preedit_text.data(), prefix_size) == 0;
+    } else if (matches) {
+        replacement_start_ = cursor - count;
+    }
+    if (matches && !update.word_finished) last_replacement_ = update.commit_text;
+    return matches;
 }
 
 bool KeySender::send_backspaces(IBusEngine* engine, OutputMode mode, const EngineUpdate& update) {

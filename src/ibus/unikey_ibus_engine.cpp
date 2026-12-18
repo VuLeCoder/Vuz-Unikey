@@ -163,6 +163,7 @@ static void ibus_unikey_engine_enable(IBusEngine* engine) {
 }
 
 static void cancel_pending_commit(EngineState* st) {
+    st->key_sender.reset_replacement();
     if (st->pending_commit_timer_id != 0) {
         g_source_remove(st->pending_commit_timer_id);
         st->pending_commit_timer_id = 0;
@@ -327,6 +328,7 @@ static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval) {
     }
 
     auto upd = st->engine.process_key(ascii_ch);
+    if (!upd.backspace_count) st->key_sender.reset_replacement();
     if (!upd.handled) {
         return FALSE;
     }
@@ -372,6 +374,7 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
     if (is_release) {
         return FALSE;
     }
+    if (keyval < 0x20 || keyval > 0x7E) st->key_sender.reset_replacement();
 
     // Ignore key events with Ctrl/Alt/Super modifiers
     if (has_ctrl || has_alt || has_super) {
