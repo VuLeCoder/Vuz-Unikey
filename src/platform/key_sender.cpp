@@ -4,11 +4,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <fstream>
 #include <linux/uinput.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <utility>
 
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/XTest.h>
 #include <X11/keysym.h>
@@ -96,6 +98,45 @@ bool KeySender::init_xtest() {
     return true;
 }
 
+void KeySender::refresh_focused_client() {
+    webkit_gtk_ = false;
+    if (is_wayland_ || !x11_display_) return;
+
+    auto* display = static_cast<Display*>(x11_display_);
+    Window window;
+    int revert;
+    XGetInputFocus(display, &window, &revert);
+    if (window == None || window == PointerRoot) return;
+
+    const Atom pid_atom = XInternAtom(display, "_NET_WM_PID", False);
+    Atom type;
+    int format;
+    unsigned long count, remaining;
+    unsigned char* data = nullptr;
+    // The window may disappear between the focus and property requests.
+    auto previous_handler = XSetErrorHandler([](Display*, XErrorEvent*) { return 0; });
+    const int status = XGetWindowProperty(display, window, pid_atom, 0, 1, False,
+                                          XA_CARDINAL, &type, &format, &count, &remaining, &data);
+    XSetErrorHandler(previous_handler);
+    unsigned long pid = 0;
+    if (status == Success && type == XA_CARDINAL && format == 32 && count == 1 && data) {
+        pid = *reinterpret_cast<unsigned long*>(data);
+    }
+    if (data) XFree(data);
+    if (!pid) return;
+
+    // Check loaded libraries once per focus change, outside the keystroke path.
+    std::ifstream maps("/proc/" + std::to_string(pid) + "/maps");
+    std::string line;
+    while (std::getline(maps, line)) {
+        if (line.find("/libwebkit2gtk-") != std::string::npos ||
+            line.find("/libwebkitgtk-") != std::string::npos) {
+            webkit_gtk_ = true;
+            break;
+        }
+    }
+}
+
 bool KeySender::send_uinput_backspaces(int count) {
     if (uinput_fd_ < 0 || count <= 0) return false;
 
@@ -165,6 +206,12 @@ bool KeySender::matches_surrounding(IBusEngine* engine, const EngineUpdate& upda
 bool KeySender::send_backspaces(IBusEngine* engine, OutputMode mode, const EngineUpdate& update) {
     const int count = update.backspace_count;
     if (count <= 0 || mode == OutputMode::Preedit) return false;
+
+    // WebKitGTK can report matching surrounding text but ignore its deletion.
+    if (mode == OutputMode::DirectHybrid && webkit_gtk_ && send_xtest_backspaces(count)) {
+        reset_replacement();
+        return true;
+    }
 
     // Some clients advertise surrounding text but do not provide the text to delete.
     const bool try_surrounding = mode == OutputMode::SurroundingText ||

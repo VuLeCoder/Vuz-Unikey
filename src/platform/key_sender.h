@@ -16,6 +16,7 @@ public:
 
     // Initialize uinput and X11 XTest backends if available
     void init();
+    void refresh_focused_client();
     void reset_replacement() { last_replacement_.clear(); }
 
     // True only when synthetic key events must return through process_key_event.
@@ -32,6 +33,7 @@ private:
     void* x11_display_ = nullptr; // Display* (kept void* to avoid X11 header pollution)
     unsigned int x11_bs_keycode_ = 0;
     bool is_wayland_ = false;
+    bool webkit_gtk_ = false;
 
     std::string last_replacement_;
     guint replacement_start_ = 0;

@@ -86,6 +86,13 @@ jobs:
           - Cải thiện việc áp dụng chế độ gõ khi chuyển giữa nhập trực tiếp và nhập có gạch chân (preedit).
           - Trên thanh địa chỉ Chrome chạy X11, `ees` và `eej` đôi lúc vẫn hiển thị `ês` và `êj` khi dùng chế độ gõ trực tiếp.
           EOF_NOTES
+          elif [[ "$RELEASE_TAG" == v1.0.3 ]]; then
+            cat >> release-notes.md <<'EOF_NOTES'
+
+          ### Thay đổi trong v1.0.3
+
+          - Sửa lỗi lặp chữ khi gõ tiếng Việt ở chế độ Hybrid trong Vuz Space và các ứng dụng WebKitGTK chạy trên X11. Ví dụ, gõ `Tieengs Vieetj dduowcj.` hiển thị `Tiếng Việt được.` mà không gạch chân.
+          EOF_NOTES
           fi
 
           cat >> release-notes.md <<EOF_NOTES

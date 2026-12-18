@@ -226,6 +226,7 @@ static void ibus_unikey_engine_focus_in(IBusEngine* engine) {
     cancel_pending_commit(self->state);
     self->state->engine.reset();
     reload_engine_config(self);
+    self->state->key_sender.refresh_focused_client();
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->focus_in(engine);
 }
 
