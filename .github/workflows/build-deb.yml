@@ -77,6 +77,15 @@ jobs:
           - Sửa lỗi chữ có thể hiển thị sai khi chế độ Hybrid sửa cùng một từ liên tiếp mà ứng dụng chưa kịp cập nhật văn bản quanh con trỏ cho IBus.
           - Ví dụ khi gõ `pas`, bộ gõ hiển thị `pá`. Gõ thêm `s` sẽ cập nhật thành `pas` để bạn tiếp tục nhập `password`.
           EOF_NOTES
+          elif [[ "$RELEASE_TAG" == v1.0.2 ]]; then
+            cat >> release-notes.md <<'EOF_NOTES'
+
+          ### Thay đổi trong v1.0.2
+
+          - Sửa lỗi gõ Telex `ee` thành `eê` trên Chrome chạy X11. Thanh địa chỉ và ô văn bản đều hiển thị `ê` khi dùng chế độ gõ trực tiếp.
+          - Cải thiện việc áp dụng chế độ gõ khi chuyển giữa nhập trực tiếp và nhập có gạch chân (preedit).
+          - Trên thanh địa chỉ Chrome chạy X11, `ees` và `eej` đôi lúc vẫn hiển thị `ês` và `êj` khi dùng chế độ gõ trực tiếp.
+          EOF_NOTES
           fi
 
           cat >> release-notes.md <<EOF_NOTES

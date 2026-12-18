@@ -166,13 +166,15 @@ bool KeySender::send_backspaces(IBusEngine* engine, OutputMode mode, const Engin
     const int count = update.backspace_count;
     if (count <= 0 || mode == OutputMode::Preedit) return false;
 
-    if (mode == OutputMode::SurroundingText ||
-        (mode == OutputMode::DirectHybrid && matches_surrounding(engine, update))) {
+    // Some clients advertise surrounding text but do not provide the text to delete.
+    const bool try_surrounding = mode == OutputMode::SurroundingText ||
+                                 mode == OutputMode::DirectHybrid;
+    if (try_surrounding && matches_surrounding(engine, update)) {
         ibus_engine_delete_surrounding_text(engine, -count, static_cast<guint>(count));
         return false;
     }
 
-    if (mode == OutputMode::DirectHybrid) {
+    if (try_surrounding) {
         if (!is_wayland_ && is_xtest_available()) {
             if (send_xtest_backspaces(count)) return true;
         } else if (is_uinput_available() && send_uinput_backspaces(count)) {

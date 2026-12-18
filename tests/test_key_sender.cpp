@@ -32,10 +32,10 @@ int main() {
     unikey::EngineUpdate edit;
     edit.backspace_count = 2;
     edit.replaced_utf8 = "êt";
-    auto check = [&](bool direct) {
+    auto check = [&](bool direct, unikey::OutputMode mode = unikey::OutputMode::DirectHybrid) {
         deletes = forwards = 0;
         expected_count = edit.backspace_count;
-        if (sender.send_backspaces(&client, unikey::OutputMode::DirectHybrid, edit) ||
+        if (sender.send_backspaces(&client, mode, edit) ||
             deletes != (direct ? 1 : 0) || forwards != (direct ? 0 : 2 * edit.backspace_count))
             std::abort();
     };
@@ -50,6 +50,19 @@ int main() {
     edit.replaced_utf8 = "êt";
     client.client_capabilities = 0;
     check(false);
+    g_object_unref(surrounding);
+
+    client.client_capabilities = IBUS_CAP_SURROUNDING_TEXT;
+    surrounding = ibus_text_new_from_string("");
+    anchor = cursor = 0;
+    edit.backspace_count = 1;
+    edit.replaced_utf8 = "e";
+    check(false, unikey::OutputMode::SurroundingText);
+    g_object_unref(surrounding);
+
+    surrounding = ibus_text_new_from_string("e");
+    anchor = cursor = 1;
+    check(true, unikey::OutputMode::SurroundingText);
     g_object_unref(surrounding);
 
     client.client_capabilities = IBUS_CAP_SURROUNDING_TEXT;
