@@ -106,15 +106,38 @@ static void build_properties(IBusUnikeyEngine* self) {
         nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, nullptr));
 }
 
+static void cancel_pending_commit(EngineState* st);
+
 static void reload_engine_config(IBusUnikeyEngine* self) {
     EngineState* st = self->state;
     if (!st) return;
-    st->config = unikey::ConfigManager::load_config();
+    auto config = unikey::ConfigManager::load_config();
+    if (st->config.output_mode != config.output_mode) {
+        IBusEngine* engine = IBUS_ENGINE(self);
+        if (st->config.output_mode == unikey::OutputMode::Preedit) {
+            const auto word = st->engine.current_word_utf8();
+            ibus_engine_hide_preedit_text(engine);
+            if (!word.empty()) {
+                ibus_engine_commit_text(engine, ibus_text_new_from_string(word.c_str()));
+            }
+        }
+        cancel_pending_commit(st);
+    }
+    st->config = config;
     st->engine.set_config(st->config);
     st->engine.set_macros(unikey::ConfigManager::load_macros());
     st->engine.reset();
     build_properties(self);
     ibus_engine_register_properties(IBUS_ENGINE(self), st->prop_list);
+}
+
+static void select_output_mode(unikey::OutputMode mode) {
+    auto config = unikey::ConfigManager::load_config();
+    if (config.output_mode == mode) return;
+    config.output_mode = mode;
+    if (unikey::ConfigManager::save_config(config)) {
+        ibus_unikey_reload_all();
+    }
 }
 
 void ibus_unikey_reload_all(void) {
@@ -462,21 +485,13 @@ static void ibus_unikey_engine_property_activate(IBusEngine* engine,
         st->engine.set_config(st->config);
         unikey::ConfigManager::save_config(st->config);
     } else if (name == "unikey.mode.hybrid") {
-        st->config.output_mode = unikey::OutputMode::DirectHybrid;
-        st->engine.set_config(st->config);
-        unikey::ConfigManager::save_config(st->config);
+        select_output_mode(unikey::OutputMode::DirectHybrid);
     } else if (name == "unikey.mode.surrounding") {
-        st->config.output_mode = unikey::OutputMode::SurroundingText;
-        st->engine.set_config(st->config);
-        unikey::ConfigManager::save_config(st->config);
+        select_output_mode(unikey::OutputMode::SurroundingText);
     } else if (name == "unikey.mode.forward") {
-        st->config.output_mode = unikey::OutputMode::ForwardKey;
-        st->engine.set_config(st->config);
-        unikey::ConfigManager::save_config(st->config);
+        select_output_mode(unikey::OutputMode::ForwardKey);
     } else if (name == "unikey.mode.preedit") {
-        st->config.output_mode = unikey::OutputMode::Preedit;
-        st->engine.set_config(st->config);
-        unikey::ConfigManager::save_config(st->config);
+        select_output_mode(unikey::OutputMode::Preedit);
     } else if (name == "unikey.settings") {
         launch_settings();
     }
