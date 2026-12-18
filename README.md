@@ -23,6 +23,20 @@ Trong menu IBus, mở **Chế độ gõ** để chọn cách bộ gõ cập nh�
 
 ## Cài đặt trên Ubuntu
 
+### Cài từ gói .deb
+
+Gói `amd64` được build trên Ubuntu 24.04 LTS. Mở terminal trong thư mục chứa gói rồi chạy:
+
+```bash
+sudo apt install ./vuz-unikey_1.0.0_amd64.deb
+ibus write-cache
+ibus restart
+```
+
+Thêm nguồn nhập **Vietnamese → Vuz Unikey** trong **Settings → Keyboard → Input Sources**. Nếu muốn cấp quyền dùng `/dev/uinput` cho chế độ Hybrid, chạy `sudo usermod -aG input "$USER"` rồi đăng xuất và đăng nhập lại. Gói cài sẵn quy tắc udev. Thành viên nhóm `input` cũng có thể đọc sự kiện bàn phím và chuột.
+
+### Cài từ mã nguồn
+
 ### 1. Cài các gói cần thiết
 
 Dự án cần trình biên dịch hỗ trợ C++20, CMake, IBus, GTK 3 và các thư viện X11. Cần cài cả thư viện X11 khi biên dịch trên Wayland.
@@ -71,3 +85,17 @@ Mở trình soạn thảo văn bản và thử gõ với thiết lập mặc đ�
 | `or` | ỏ |
 
 Để đổi kiểu gõ, chỉnh cách đặt dấu hoặc thêm từ gõ tắt, mở menu IBus và chọn **Bảng điều khiển Unikey...**. Bạn cũng có thể mở trực tiếp từ terminal bằng lệnh `unikey-ubuntu-gui --settings`.
+
+## Tạo gói .deb
+
+Sau khi cài các gói biên dịch ở trên, cài thêm `dpkg-dev` rồi chạy từ thư mục dự án:
+
+```bash
+sudo apt install dpkg-dev
+cmake -S . -B build/deb -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DVUZ_BUILD_DEB=ON
+cmake --build build/deb --parallel
+ctest --test-dir build/deb --output-on-failure
+cpack --config build/deb/CPackConfig.cmake -B build/deb
+```
+
+Gói sẽ nằm trong thư mục `build/deb`.

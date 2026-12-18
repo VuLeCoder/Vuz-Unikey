@@ -79,9 +79,32 @@ install(TARGETS ibus-engine-unikey-ubuntu
 install(TARGETS unikey-ubuntu-gui
     RUNTIME DESTINATION bin
 )
-install(FILES data/unikey-ubuntu.xml
+configure_file(data/unikey-ubuntu.xml.in unikey-ubuntu.xml @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/unikey-ubuntu.xml"
     DESTINATION /usr/share/ibus/component
 )
 install(FILES data/unikey-ubuntu.desktop
     DESTINATION /usr/share/applications
 )
+
+option(VUZ_BUILD_DEB "Enable Debian package generation" OFF)
+if(VUZ_BUILD_DEB)
+    if(NOT CMAKE_INSTALL_PREFIX STREQUAL "/usr")
+        message(FATAL_ERROR "Build the .deb with -DCMAKE_INSTALL_PREFIX=/usr")
+    endif()
+
+    install(FILES data/99-unikey-ubuntu-uinput.rules
+        DESTINATION lib/udev/rules.d
+    )
+
+    set(CPACK_GENERATOR DEB)
+    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+    set(CPACK_PACKAGE_CONTACT "VuzLe")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/VuLeCoder/Vuz-Unikey")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Vietnamese input method for IBus")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "ibus")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    include(CPack)
+endif()
