@@ -399,6 +399,25 @@ bool VietnameseEngine::can_be_telex_syllable(const std::vector<SyllableChar>& ch
     auto coda_start = std::find_if_not(vowel, chars.end(), [](const auto& c) {
         return is_vowel_base(c.base);
     });
+    // After qu/gi the following vowels form the nucleus. Keep prefixes
+    // such as ie and uo available for a later circumflex or horn.
+    if (coda_start - vowel > 1 &&
+        (onset == "qu" || (onset == "g" && vowel->base == 'i'))) {
+        ++vowel;
+    }
+    if (coda_start - vowel > 1) {
+        static const std::unordered_set<std::string> nuclei = {
+            "ai", "ao", "au", "ay", "eo", "eu", "ia", "ie", "iu",
+            "oa", "oe", "oi", "oo", "ua", "ue", "ui", "uo", "uu", "uy", "ye",
+            "ieu", "oai", "oao", "oay", "oeo", "uai", "uao", "uay",
+            "uoi", "uou", "uya", "uye", "uyu", "yeu"
+        };
+        std::string nucleus;
+        for (auto ch = vowel; ch != coda_start; ++ch) {
+            nucleus.push_back(static_cast<char>(ch->base));
+        }
+        if (!nuclei.contains(nucleus)) return false;
+    }
     std::string coda;
     for (auto ch = coda_start; ch != chars.end(); ++ch) {
         coda.push_back(static_cast<char>(ch->base));

@@ -29,9 +29,9 @@ struct EngineState {
 
 std::vector<IBusEngine*> g_active_engines;
 
-void launch_gui(const char* arg) {
+void launch_settings() {
     GError* err = nullptr;
-    const char* argv[] = {"unikey-ubuntu-gui", arg, nullptr};
+    const char* argv[] = {"unikey-ubuntu-gui", "--settings", nullptr};
     g_spawn_async(nullptr, const_cast<gchar**>(argv), nullptr,
                   G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, &err);
     if (err) {
@@ -99,12 +99,6 @@ static void build_properties(IBusUnikeyEngine* self) {
     ibus_prop_list_append(st->prop_list, ibus_property_new(
         "unikey.mode", PROP_TYPE_MENU, ibus_text_new_from_string("Chế độ gõ"),
         nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, mode_menu));
-
-    // Toolkit & Settings
-    ibus_prop_list_append(st->prop_list, ibus_property_new(
-        "unikey.toolkit", PROP_TYPE_NORMAL,
-        ibus_text_new_from_string("Công cụ chuyển mã"),
-        nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, nullptr));
 
     ibus_prop_list_append(st->prop_list, ibus_property_new(
         "unikey.settings", PROP_TYPE_NORMAL,
@@ -498,10 +492,8 @@ static void ibus_unikey_engine_property_activate(IBusEngine* engine,
         st->config.output_mode = unikey::OutputMode::Preedit;
         st->engine.set_config(st->config);
         unikey::ConfigManager::save_config(st->config);
-    } else if (name == "unikey.toolkit") {
-        launch_gui("--toolkit");
     } else if (name == "unikey.settings") {
-        launch_gui("--settings");
+        launch_settings();
     }
 }
 

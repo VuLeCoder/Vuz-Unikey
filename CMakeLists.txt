@@ -46,11 +46,10 @@ target_compile_definitions(ibus-engine-unikey-ubuntu PRIVATE
     UNIKEY_BIN_DIR="${CMAKE_INSTALL_PREFIX}/bin"
 )
 
-# GTK3 Settings & Toolkit GUI
+# GTK3 Settings GUI
 add_executable(unikey-ubuntu-gui
     src/gui/gui_main.cpp
     src/gui/settings_window.cpp
-    src/gui/toolkit_window.cpp
 )
 target_include_directories(unikey-ubuntu-gui PRIVATE
     ${GTK3_INCLUDE_DIRS}

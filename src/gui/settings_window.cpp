@@ -1,5 +1,4 @@
 #include "settings_window.h"
-#include "toolkit_window.h"
 #include "core/config_manager.h"
 
 #include <cstdlib>
@@ -76,11 +75,6 @@ void on_remove_macro(GtkButton*, gpointer data) {
     if (gtk_tree_selection_get_selected(sel, &model, &iter)) {
         gtk_list_store_remove(w->macro_store, &iter);
     }
-}
-
-void on_open_toolkit(GtkButton*, gpointer) {
-    GtkWidget* tk = create_toolkit_window();
-    gtk_widget_show_all(tk);
 }
 
 void on_save_clicked(GtkButton*, gpointer data) {
@@ -251,10 +245,6 @@ GtkWidget* create_settings_window() {
     // --- Bottom Buttons ---
     GtkWidget* btn_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_pack_start(GTK_BOX(main_box), btn_box, FALSE, FALSE, 0);
-
-    GtkWidget* btn_toolkit = gtk_button_new_with_label("Công cụ chuyển mã");
-    g_signal_connect(btn_toolkit, "clicked", G_CALLBACK(on_open_toolkit), nullptr);
-    gtk_box_pack_start(GTK_BOX(btn_box), btn_toolkit, FALSE, FALSE, 0);
 
     GtkWidget* btn_save = gtk_button_new_with_label("Lưu & Áp dụng");
     gtk_style_context_add_class(gtk_widget_get_style_context(btn_save), "suggested-action");

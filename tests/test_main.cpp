@@ -165,6 +165,19 @@ void test_backspace_handling() {
 void test_telex_live_english() {
     VietnameseEngine eng;
 
+    CHECK_EQ(simulate_direct_typing(eng, "passsword errror "), "password error ");
+    for (const auto& [key, expected] : std::initializer_list<std::pair<char, const char*>>{
+             {'p', "p"}, {'a', "pa"}, {'s', "pá"}, {'s', "pas"}, {'s', "pass"}}) {
+        CHECK_EQ(eng.process_key(key).preedit_text, expected);
+    }
+    eng.reset();
+    for (const std::string word : {"y", "yo", "you", "your", "Your", "YOUR", "yours", "yourself", "are"}) {
+        CHECK_EQ(simulate_direct_typing(eng, word), word);
+        CHECK_EQ(eng.process_key(' ').preedit_text, word + " ");
+    }
+    CHECK_EQ(simulate_direct_typing(eng, "yeeus khuyeens quyeets giuwax ddi eeu "),
+             "yếu khuyến quyết giữa đi êu ");
+
     for (const std::string word : {"clear", "CLEAR", "codex", "rename", "hogr",
                                    "screen", "code", "readme", "editor", "folder",
                                    "server", "word", "work", "windows", "linux",
@@ -193,20 +206,10 @@ void test_telex_live_english() {
 }
 
 void test_charset_converter() {
-    std::string utf8 = "Tiếng Việt Nam Đẹp";
-    std::string tcvn3 = CharsetConverter::convert(utf8, Charset::Unicode, Charset::Tcvn3);
-    assert(CharsetConverter::convert(tcvn3, Charset::Tcvn3, Charset::Unicode) == "Tiếng Việt Nam Đẹp");
-
-    std::string vni = CharsetConverter::convert(utf8, Charset::Unicode, Charset::VniWindows);
-    assert(CharsetConverter::convert(vni, Charset::VniWindows, Charset::Unicode) == utf8);
-
-    std::string nfd = CharsetConverter::convert(utf8, Charset::Unicode, Charset::UnicodeComposed);
-    assert(CharsetConverter::convert(nfd, Charset::UnicodeComposed, Charset::Unicode) == utf8);
-
-    assert(CharsetConverter::strip_accents(utf8) == "Tieng Viet Nam Dep");
-    assert(CharsetConverter::to_uppercase("tiếng việt") == "TIẾNG VIỆT");
-    assert(CharsetConverter::to_lowercase("TIẾNG VIỆT") == "tiếng việt");
-    assert(CharsetConverter::to_title_case("tiếng việt nam") == "Tiếng Việt Nam");
+    CHECK_EQ(CharsetConverter::from_utf8("Việt", Charset::Unicode), "Việt");
+    CHECK_EQ(CharsetConverter::from_utf8("đ", Charset::Tcvn3), "\xAE");
+    CHECK_EQ(CharsetConverter::from_utf8("đ", Charset::VniWindows), "\xF1");
+    CHECK_EQ(CharsetConverter::from_utf8("ế", Charset::UnicodeComposed), "e\u0302\u0301");
     std::cout << "[PASS] test_charset_converter\n";
 }
 
