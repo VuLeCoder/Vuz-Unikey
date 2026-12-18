@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Unikey Ubuntu
+Comment=Bảng điều khiển bộ gõ Tiếng Việt Unikey Ubuntu
+Exec=unikey-ubuntu-gui --settings
+Icon=preferences-desktop-keyboard
+Terminal=false
+Type=Application
+Categories=Utility;Settings;
+Keywords=unikey;vietnamese;ibus;keyboard;
