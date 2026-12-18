@@ -67,8 +67,21 @@ jobs:
           ## Vuz Unikey $RELEASE_TAG
 
           Bộ gõ tiếng Việt cho Ubuntu 24.04 LTS (amd64), hỗ trợ Telex, VNI, VIQR và chế độ Hybrid không gạch chân.
+          EOF_NOTES
 
-          ### Cài đặt
+          if [[ "$RELEASE_TAG" == v1.0.1 ]]; then
+            cat >> release-notes.md <<'EOF_NOTES'
+
+          ### Thay đổi trong v1.0.1
+
+          - Sửa lỗi chữ có thể hiển thị sai khi chế độ Hybrid sửa cùng một từ liên tiếp mà ứng dụng chưa kịp cập nhật văn bản quanh con trỏ cho IBus.
+          - Ví dụ khi gõ `pas`, bộ gõ hiển thị `pá`. Gõ thêm `s` sẽ cập nhật thành `pas` để bạn tiếp tục nhập `password`.
+          EOF_NOTES
+          fi
+
+          cat >> release-notes.md <<EOF_NOTES
+
+          ### Cài đặt hoặc nâng cấp
 
           Tải \`$package\` trong mục **Assets**. Mở terminal trong thư mục tải xuống rồi chạy:
 
