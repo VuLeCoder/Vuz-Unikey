@@ -24,9 +24,6 @@ struct EngineState {
     guint pending_commit_timer_id = 0;
     std::vector<guint> queued_keyvals;
 
-    bool ctrl_shift_pressed = false;
-    bool other_key_during_ctrl_shift = false;
-
     IBusPropList* prop_list = nullptr;
 };
 
@@ -58,24 +55,6 @@ typedef struct _IBusUnikeyEngineClass IBusUnikeyEngineClass;
 
 G_DEFINE_TYPE(IBusUnikeyEngine, ibus_unikey_engine, IBUS_TYPE_ENGINE)
 
-static void update_properties_ui(IBusUnikeyEngine* self) {
-    EngineState* st = self->state;
-    if (!st || !st->prop_list) return;
-
-    IBusText* label = ibus_text_new_from_string(st->config.enabled ? "V" : "E");
-    IBusText* tooltip = ibus_text_new_from_string(
-        st->config.enabled ? "Unikey Ubuntu: Tiếng Việt" : "Unikey Ubuntu: Tiếng Anh");
-
-    IBusProperty* toggle_prop = ibus_prop_list_get(st->prop_list, 0);
-    if (toggle_prop) {
-        ibus_property_set_label(toggle_prop, label);
-        ibus_property_set_tooltip(toggle_prop, tooltip);
-        ibus_property_set_state(toggle_prop,
-                                st->config.enabled ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED);
-        ibus_engine_update_property(IBUS_ENGINE(self), toggle_prop);
-    }
-}
-
 static void build_properties(IBusUnikeyEngine* self) {
     EngineState* st = self->state;
     if (st->prop_list) {
@@ -84,19 +63,7 @@ static void build_properties(IBusUnikeyEngine* self) {
     st->prop_list = ibus_prop_list_new();
     g_object_ref_sink(st->prop_list);
 
-    // 1. Toggle Vietnamese/English
-    IBusProperty* toggle_prop = ibus_property_new(
-        "unikey.toggle",
-        PROP_TYPE_TOGGLE,
-        ibus_text_new_from_string(st->config.enabled ? "V" : "E"),
-        nullptr,
-        ibus_text_new_from_string("Bật/Tắt Tiếng Việt (Ctrl+Shift / Alt+Z)"),
-        TRUE, TRUE,
-        st->config.enabled ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED,
-        nullptr);
-    ibus_prop_list_append(st->prop_list, toggle_prop);
-
-    // 2. Input Method submenu
+    // Input Method submenu
     IBusPropList* im_menu = ibus_prop_list_new();
     struct { const char* key; const char* label; unikey::InputMethod im; } ims[] = {
         {"unikey.im.telex", "Telex", unikey::InputMethod::Telex},
@@ -114,7 +81,7 @@ static void build_properties(IBusUnikeyEngine* self) {
         "unikey.im", PROP_TYPE_MENU, ibus_text_new_from_string("Kiểu gõ"),
         nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, im_menu));
 
-    // 3. Output Mode submenu (Direct No-Underline vs Preedit)
+    // Output Mode submenu (Direct No-Underline vs Preedit)
     IBusPropList* mode_menu = ibus_prop_list_new();
     struct { const char* key; const char* label; unikey::OutputMode m; } modes[] = {
         {"unikey.mode.hybrid", "Trực tiếp - Không gạch chân (Hybrid)", unikey::OutputMode::DirectHybrid},
@@ -133,7 +100,7 @@ static void build_properties(IBusUnikeyEngine* self) {
         "unikey.mode", PROP_TYPE_MENU, ibus_text_new_from_string("Chế độ gõ"),
         nullptr, nullptr, TRUE, TRUE, PROP_STATE_UNCHECKED, mode_menu));
 
-    // 4. Toolkit & Settings
+    // Toolkit & Settings
     ibus_prop_list_append(st->prop_list, ibus_property_new(
         "unikey.toolkit", PROP_TYPE_NORMAL,
         ibus_text_new_from_string("Công cụ chuyển mã (Ctrl+Shift+F6)"),
@@ -154,7 +121,6 @@ static void reload_engine_config(IBusUnikeyEngine* self) {
     st->engine.reset();
     build_properties(self);
     ibus_engine_register_properties(IBUS_ENGINE(self), st->prop_list);
-    update_properties_ui(self);
 }
 
 void ibus_unikey_reload_all(void) {
@@ -198,7 +164,6 @@ static void ibus_unikey_engine_destroy(IBusObject* obj) {
 static void ibus_unikey_engine_enable(IBusEngine* engine) {
     IBusUnikeyEngine* self = reinterpret_cast<IBusUnikeyEngine*>(engine);
     ibus_engine_register_properties(engine, self->state->prop_list);
-    update_properties_ui(self);
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->enable(engine);
 }
 
@@ -218,7 +183,6 @@ static void ibus_unikey_engine_focus_in(IBusEngine* engine) {
     cancel_pending_commit(self->state);
     self->state->engine.reset();
     ibus_engine_register_properties(engine, self->state->prop_list);
-    update_properties_ui(self);
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->focus_in(engine);
 }
 
@@ -244,18 +208,6 @@ static void ibus_unikey_engine_reset(IBusEngine* engine) {
         ibus_engine_hide_preedit_text(engine);
     }
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->reset(engine);
-}
-
-static void toggle_vietnamese(IBusUnikeyEngine* self) {
-    EngineState* st = self->state;
-    st->config.enabled = !st->config.enabled;
-    st->engine.set_config(st->config);
-    st->engine.reset();
-    if (st->config.output_mode == unikey::OutputMode::Preedit) {
-        ibus_engine_hide_preedit_text(IBUS_ENGINE(self));
-    }
-    unikey::ConfigManager::save_config(st->config);
-    update_properties_ui(self);
 }
 
 static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval);
@@ -442,39 +394,9 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
     bool has_super = (state & IBUS_SUPER_MASK) != 0;
     bool has_shift = (state & IBUS_SHIFT_MASK) != 0;
 
-    // 1. Handle Ctrl+Shift+F6 -> Launch Unikey Toolkit
+    // Handle Ctrl+Shift+F6 -> Launch Unikey Toolkit
     if (!is_release && has_ctrl && has_shift && keyval == IBUS_KEY_F6) {
         launch_gui("--toolkit");
-        return TRUE;
-    }
-
-    // 2. Handle Ctrl+Shift toggle (press and release without other keys)
-    if (st->config.toggle_hotkey == unikey::ToggleHotkey::CtrlShift) {
-        bool is_ctrl_key = (keyval == IBUS_KEY_Control_L || keyval == IBUS_KEY_Control_R);
-        bool is_shift_key = (keyval == IBUS_KEY_Shift_L || keyval == IBUS_KEY_Shift_R);
-
-        if (!is_release) {
-            if ((is_ctrl_key && has_shift) || (is_shift_key && has_ctrl)) {
-                st->ctrl_shift_pressed = true;
-                st->other_key_during_ctrl_shift = false;
-            } else if (st->ctrl_shift_pressed && !is_ctrl_key && !is_shift_key) {
-                st->other_key_during_ctrl_shift = true;
-            }
-        } else {
-            if (st->ctrl_shift_pressed && (is_ctrl_key || is_shift_key)) {
-                if (!st->other_key_during_ctrl_shift) {
-                    toggle_vietnamese(self);
-                }
-                st->ctrl_shift_pressed = false;
-                st->other_key_during_ctrl_shift = false;
-            }
-        }
-    }
-
-    // 3. Handle Alt+Z toggle
-    if (!is_release && st->config.toggle_hotkey == unikey::ToggleHotkey::AltZ &&
-        has_alt && !has_ctrl && (keyval == IBUS_KEY_z || keyval == IBUS_KEY_Z)) {
-        toggle_vietnamese(self);
         return TRUE;
     }
 
@@ -489,7 +411,7 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
         return FALSE;
     }
 
-    // 4. Handle synthetic BackSpace feedback loop from XTest/uinput
+    // Handle synthetic BackSpace feedback loop from XTest/uinput
     if (keyval == IBUS_KEY_BackSpace && st->pending_synthetic_bs > 0) {
         auto now = std::chrono::steady_clock::now();
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -511,10 +433,6 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
         st->pending_synthetic_bs = 0;
     }
 
-    if (!st->config.enabled) {
-        return FALSE;
-    }
-
     // If synthetic BackSpaces / commit are still in flight, queue printable/BS keys in order
     if (st->pending_synthetic_bs > 0 || !st->pending_commit_text.empty() ||
         st->pending_enter_after_commit) {
@@ -527,7 +445,7 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
         flush_pending_commit(self);
     }
 
-    // 5. Handle user BackSpace
+    // Handle user BackSpace
     if (keyval == IBUS_KEY_BackSpace) {
         auto upd = st->engine.process_backspace();
         if (!upd.handled) {
@@ -559,9 +477,7 @@ static void ibus_unikey_engine_property_activate(IBusEngine* engine,
     EngineState* st = self->state;
     std::string name(prop_name ? prop_name : "");
 
-    if (name == "unikey.toggle") {
-        toggle_vietnamese(self);
-    } else if (name == "unikey.im.telex") {
+    if (name == "unikey.im.telex") {
         st->config.input_method = unikey::InputMethod::Telex;
         st->engine.set_config(st->config);
         unikey::ConfigManager::save_config(st->config);

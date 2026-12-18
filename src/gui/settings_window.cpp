@@ -15,9 +15,6 @@ struct SettingsWidgets {
     GtkComboBoxText* combo_charset = nullptr;
     GtkComboBoxText* combo_input_method = nullptr;
     GtkComboBoxText* combo_output_mode = nullptr;
-    GtkRadioButton* radio_ctrl_shift = nullptr;
-    GtkRadioButton* radio_alt_z = nullptr;
-
     GtkToggleButton* chk_modern_tone = nullptr;
     GtkToggleButton* chk_free_tone = nullptr;
     GtkToggleButton* chk_spell_check = nullptr;
@@ -35,15 +32,37 @@ void notify_engine_reload() {
     (void)ret;
 }
 
+void show_message(SettingsWidgets* w, GtkMessageType type, const char* message) {
+    GtkWidget* dlg = gtk_message_dialog_new(
+        GTK_WINDOW(w->window), GTK_DIALOG_MODAL, type, GTK_BUTTONS_OK, "%s", message);
+    gtk_dialog_run(GTK_DIALOG(dlg));
+    gtk_widget_destroy(dlg);
+}
+
 void on_add_macro(GtkButton*, gpointer data) {
     auto* w = static_cast<SettingsWidgets*>(data);
-    const char* k = gtk_entry_get_text(w->entry_macro_key);
-    const char* v = gtk_entry_get_text(w->entry_macro_val);
-    if (!k || k[0] == '\0' || !v || v[0] == '\0') return;
+    const std::string key = gtk_entry_get_text(w->entry_macro_key);
+    const std::string value = gtk_entry_get_text(w->entry_macro_val);
+    if (key.empty() || value.empty() || key.front() == '#' ||
+        key.find_first_of(": \t\r\n") != std::string::npos ||
+        value.find_first_of("\r\n") != std::string::npos) {
+        show_message(w, GTK_MESSAGE_ERROR, "Nhập từ viết tắt liền mạch và nội dung thay thế trên một dòng. Từ viết tắt không được chứa dấu : hoặc bắt đầu bằng #.");
+        return;
+    }
 
     GtkTreeIter iter;
-    gtk_list_store_append(w->macro_store, &iter);
-    gtk_list_store_set(w->macro_store, &iter, 0, k, 1, v, -1);
+    auto* model = GTK_TREE_MODEL(w->macro_store);
+    gboolean found = gtk_tree_model_get_iter_first(model, &iter);
+    while (found) {
+        gchar* existing = nullptr;
+        gtk_tree_model_get(model, &iter, 0, &existing, -1);
+        const bool matches = key == existing;
+        g_free(existing);
+        if (matches) break;
+        found = gtk_tree_model_iter_next(model, &iter);
+    }
+    if (!found) gtk_list_store_append(w->macro_store, &iter);
+    gtk_list_store_set(w->macro_store, &iter, 0, key.c_str(), 1, value.c_str(), -1);
 
     gtk_entry_set_text(w->entry_macro_key, "");
     gtk_entry_set_text(w->entry_macro_val, "");
@@ -71,17 +90,11 @@ void on_save_clicked(GtkButton*, gpointer data) {
     cfg.charset = static_cast<Charset>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_charset)));
     cfg.input_method = static_cast<InputMethod>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_input_method)));
     cfg.output_mode = static_cast<OutputMode>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_output_mode)));
-    cfg.toggle_hotkey = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->radio_ctrl_shift))
-                            ? ToggleHotkey::CtrlShift
-                            : ToggleHotkey::AltZ;
-
     cfg.modern_tone = gtk_toggle_button_get_active(w->chk_modern_tone);
     cfg.free_tone = gtk_toggle_button_get_active(w->chk_free_tone);
     cfg.spell_check = gtk_toggle_button_get_active(w->chk_spell_check);
     cfg.auto_restore_non_vn = gtk_toggle_button_get_active(w->chk_auto_restore);
     cfg.macro_enabled = gtk_toggle_button_get_active(w->chk_macro_enabled);
-
-    ConfigManager::save_config(cfg);
 
     // Save macros
     std::unordered_map<std::string, std::string> macros;
@@ -98,17 +111,12 @@ void on_save_clicked(GtkButton*, gpointer data) {
         g_free(v);
         valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(w->macro_store), &iter);
     }
-    ConfigManager::save_macros(macros);
+    if (!ConfigManager::save_config(cfg) || !ConfigManager::save_macros(macros)) {
+        show_message(w, GTK_MESSAGE_ERROR, "Không lưu được toàn bộ cấu hình và bảng gõ tắt.");
+        return;
+    }
     notify_engine_reload();
-
-    GtkWidget* dlg = gtk_message_dialog_new(
-        GTK_WINDOW(w->window),
-        GTK_DIALOG_MODAL,
-        GTK_MESSAGE_INFO,
-        GTK_BUTTONS_OK,
-        "Đã lưu cấu hình và áp dụng cho bộ gõ Unikey Ubuntu!");
-    gtk_dialog_run(GTK_DIALOG(dlg));
-    gtk_widget_destroy(dlg);
+    show_message(w, GTK_MESSAGE_INFO, "Đã lưu cấu hình và bảng gõ tắt.");
 }
 
 } // namespace
@@ -174,29 +182,15 @@ GtkWidget* create_settings_window() {
     gtk_combo_box_set_active(GTK_COMBO_BOX(w->combo_output_mode), static_cast<int>(cfg.output_mode));
     gtk_grid_attach(GTK_GRID(grid), GTK_WIDGET(w->combo_output_mode), 1, 2, 1, 1);
 
-    // Hotkey frame
-    GtkWidget* hk_frame = gtk_frame_new("Phím chuyển Anh / Việt");
-    gtk_box_pack_start(GTK_BOX(tab1), hk_frame, FALSE, FALSE, 4);
-    GtkWidget* hk_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
-    gtk_container_set_border_width(GTK_CONTAINER(hk_box), 8);
-    gtk_container_add(GTK_CONTAINER(hk_frame), hk_box);
-
-    w->radio_ctrl_shift = GTK_RADIO_BUTTON(gtk_radio_button_new_with_label(nullptr, "Ctrl + Shift"));
-    w->radio_alt_z = GTK_RADIO_BUTTON(gtk_radio_button_new_with_label_from_widget(w->radio_ctrl_shift, "Alt + Z"));
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
-        cfg.toggle_hotkey == ToggleHotkey::CtrlShift ? w->radio_ctrl_shift : w->radio_alt_z), TRUE);
-    gtk_box_pack_start(GTK_BOX(hk_box), GTK_WIDGET(w->radio_ctrl_shift), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hk_box), GTK_WIDGET(w->radio_alt_z), FALSE, FALSE, 0);
-
     // Advanced checkboxes
-    GtkWidget* opt_frame = gtk_frame_new("Tùy chọn bỏ dấu & chính tả");
+    GtkWidget* opt_frame = gtk_frame_new("Tùy chọn đặt dấu và chính tả");
     gtk_box_pack_start(GTK_BOX(tab1), opt_frame, FALSE, FALSE, 4);
     GtkWidget* opt_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     gtk_container_set_border_width(GTK_CONTAINER(opt_box), 8);
     gtk_container_add(GTK_CONTAINER(opt_frame), opt_box);
 
-    w->chk_modern_tone = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Đặt dấu kiểu mới (òa, óe, úy thay vì oà, oé, uý)"));
-    w->chk_free_tone = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Cho phép đặt dấu tự do"));
+    w->chk_modern_tone = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Đặt dấu vào nguyên âm cuối trong oà, oé, uý"));
+    w->chk_free_tone = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Cho phép gõ phím dấu thanh sau phụ âm cuối"));
     w->chk_spell_check = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Bật kiểm tra chính tả tiếng Việt"));
     w->chk_auto_restore = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Tự động khôi phục phím với từ sai (từ tiếng Anh)"));
     w->chk_macro_enabled = GTK_TOGGLE_BUTTON(gtk_check_button_new_with_label("Cho phép gõ tắt (Macro)"));
@@ -206,6 +200,7 @@ GtkWidget* create_settings_window() {
     gtk_toggle_button_set_active(w->chk_spell_check, cfg.spell_check);
     gtk_toggle_button_set_active(w->chk_auto_restore, cfg.auto_restore_non_vn);
     gtk_toggle_button_set_active(w->chk_macro_enabled, cfg.macro_enabled);
+    g_object_bind_property(w->chk_spell_check, "active", w->chk_auto_restore, "sensitive", G_BINDING_SYNC_CREATE);
 
     gtk_box_pack_start(GTK_BOX(opt_box), GTK_WIDGET(w->chk_modern_tone), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(opt_box), GTK_WIDGET(w->chk_free_tone), FALSE, FALSE, 0);
@@ -226,6 +221,7 @@ GtkWidget* create_settings_window() {
     }
 
     w->macro_view = GTK_TREE_VIEW(gtk_tree_view_new_with_model(GTK_TREE_MODEL(w->macro_store)));
+    g_object_unref(w->macro_store);
     gtk_tree_view_append_column(w->macro_view, gtk_tree_view_column_new_with_attributes(
         "Từ viết tắt", gtk_cell_renderer_text_new(), "text", 0, nullptr));
     gtk_tree_view_append_column(w->macro_view, gtk_tree_view_column_new_with_attributes(
@@ -241,7 +237,7 @@ GtkWidget* create_settings_window() {
     gtk_entry_set_placeholder_text(w->entry_macro_key, "Viết tắt (vd: dc)");
     w->entry_macro_val = GTK_ENTRY(gtk_entry_new());
     gtk_entry_set_placeholder_text(w->entry_macro_val, "Thay thế (vd: được)");
-    GtkWidget* btn_add = gtk_button_new_with_label("Thêm");
+    GtkWidget* btn_add = gtk_button_new_with_label("Thêm / Cập nhật");
     GtkWidget* btn_del = gtk_button_new_with_label("Xóa");
     g_signal_connect(btn_add, "clicked", G_CALLBACK(on_add_macro), w);
     g_signal_connect(btn_del, "clicked", G_CALLBACK(on_remove_macro), w);

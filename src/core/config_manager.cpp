@@ -43,11 +43,9 @@ UnikeyConfig ConfigManager::load_config() {
         std::string key = line.substr(0, eq);
         std::string val = line.substr(eq + 1);
 
-        if (key == "enabled") cfg.enabled = (val == "1" || val == "true");
-        else if (key == "input_method") cfg.input_method = static_cast<InputMethod>(std::stoi(val));
+        if (key == "input_method") cfg.input_method = static_cast<InputMethod>(std::stoi(val));
         else if (key == "charset") cfg.charset = static_cast<Charset>(std::stoi(val));
         else if (key == "output_mode") cfg.output_mode = static_cast<OutputMode>(std::stoi(val));
-        else if (key == "toggle_hotkey") cfg.toggle_hotkey = static_cast<ToggleHotkey>(std::stoi(val));
         else if (key == "modern_tone") cfg.modern_tone = (val == "1" || val == "true");
         else if (key == "free_tone") cfg.free_tone = (val == "1" || val == "true");
         else if (key == "spell_check") cfg.spell_check = (val == "1" || val == "true");
@@ -69,11 +67,9 @@ bool ConfigManager::save_config(const UnikeyConfig& cfg) {
     if (!out.is_open()) return false;
 
     out << "# Unikey Ubuntu Configuration\n";
-    out << "enabled=" << (cfg.enabled ? 1 : 0) << "\n";
     out << "input_method=" << static_cast<int>(cfg.input_method) << "\n";
     out << "charset=" << static_cast<int>(cfg.charset) << "\n";
     out << "output_mode=" << static_cast<int>(cfg.output_mode) << "\n";
-    out << "toggle_hotkey=" << static_cast<int>(cfg.toggle_hotkey) << "\n";
     out << "modern_tone=" << (cfg.modern_tone ? 1 : 0) << "\n";
     out << "free_tone=" << (cfg.free_tone ? 1 : 0) << "\n";
     out << "spell_check=" << (cfg.spell_check ? 1 : 0) << "\n";
@@ -84,7 +80,8 @@ bool ConfigManager::save_config(const UnikeyConfig& cfg) {
     for (const auto& [app, mode] : cfg.app_output_modes) {
         out << "app." << app << "=" << static_cast<int>(mode) << "\n";
     }
-    return true;
+    out.close();
+    return !out.fail();
 }
 
 std::unordered_map<std::string, std::string> ConfigManager::load_macros() {
@@ -123,7 +120,8 @@ bool ConfigManager::save_macros(const std::unordered_map<std::string, std::strin
     for (const auto& [k, v] : macros) {
         out << k << ":" << v << "\n";
     }
-    return true;
+    out.close();
+    return !out.fail();
 }
 
 } // namespace unikey

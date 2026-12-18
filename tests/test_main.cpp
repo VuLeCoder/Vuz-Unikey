@@ -60,7 +60,7 @@ void test_telex_classic_tone_and_undo() {
     VietnameseEngine eng;
     UnikeyConfig cfg;
     cfg.input_method = InputMethod::Telex;
-    cfg.modern_tone = false; // Classic: oà, uý
+    cfg.modern_tone = false; // Place the tone on the first vowel in oa and uy.
     eng.set_config(cfg);
 
     assert(simulate_direct_typing(eng, "hoaf ") == "hòa ");
@@ -111,6 +111,25 @@ void test_auto_restore_and_macros() {
     // Macro expansion
     assert(simulate_direct_typing(eng, "dc ") == "được ");
     assert(simulate_direct_typing(eng, "vn ") == "Việt Nam ");
+    CHECK_EQ(simulate_direct_typing(eng, "dc, vn\n"), "được, Việt Nam\n");
+    cfg.macro_enabled = false;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "dc vn "), "dc vn ");
+
+    cfg.free_tone = false;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "banf bafn "), "banf bàn ");
+    cfg.free_tone = true;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "banf "), "bàn ");
+
+    cfg.spell_check = false;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "clear "), "clẻa ");
+    cfg.spell_check = true;
+    cfg.auto_restore_non_vn = false;
+    eng.set_config(cfg);
+    CHECK_EQ(simulate_direct_typing(eng, "clear "), "clẻa ");
     std::cout << "[PASS] test_auto_restore_and_macros\n";
 }
 

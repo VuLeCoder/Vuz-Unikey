@@ -25,20 +25,13 @@ enum class OutputMode {
     Preedit = 3          // Traditional IBus preedit buffer (with underline)
 };
 
-enum class ToggleHotkey {
-    CtrlShift = 0,
-    AltZ = 1
-};
-
 struct UnikeyConfig {
-    bool enabled = true;
     InputMethod input_method = InputMethod::Telex;
     Charset charset = Charset::Unicode;
     OutputMode output_mode = OutputMode::DirectHybrid;
-    ToggleHotkey toggle_hotkey = ToggleHotkey::CtrlShift;
 
-    bool modern_tone = true;          // oa, oe, uy -> oà, oé, uý (false) vs òa, óe, úy (true)
-    bool free_tone = true;            // Allow placing tone/mark anywhere in the word
+    bool modern_tone = true;          // oa, oe, uy -> oà, oé, uý (true) vs òa, óe, úy (false)
+    bool free_tone = true;            // Allow entering a tone after a final consonant
     bool spell_check = true;          // Validate Vietnamese syllable structure
     bool auto_restore_non_vn = true;  // Restore raw ASCII keystrokes if not valid Vietnamese
     bool macro_enabled = true;        // Enable shorthand macro expansion

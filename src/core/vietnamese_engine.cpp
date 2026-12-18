@@ -200,6 +200,7 @@ bool VietnameseEngine::try_remove_tone(std::vector<SyllableChar>& chars) {
 bool VietnameseEngine::try_apply_tone(std::vector<SyllableChar>& chars, int tone, char raw_ch) {
     int target = find_tone_target_index(chars);
     if (target < 0) return false;
+    if (!config_.free_tone && !is_vowel_base(chars.back().base)) return false;
 
     int current_tone = 0;
     for (const auto& c : chars) {
@@ -502,12 +503,6 @@ EngineUpdate VietnameseEngine::make_diff_update(const std::u32string& old_u32,
 }
 
 EngineUpdate VietnameseEngine::process_key(char ch) {
-    if (!config_.enabled) {
-        EngineUpdate upd;
-        upd.handled = false;
-        return upd;
-    }
-
     bool is_word_char = is_ascii_letter(ch) ||
                         (config_.input_method == InputMethod::Vni && ch >= '0' && ch <= '9' && !committed_u32_.empty()) ||
                         (config_.input_method == InputMethod::Viqr && !committed_u32_.empty() &&
