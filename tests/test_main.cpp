@@ -50,6 +50,7 @@ void test_telex_basic() {
     eng.set_config(cfg);
 
     CHECK_EQ(simulate_direct_typing(eng, "vieetj "), "việt ");
+    CHECK_EQ(simulate_direct_typing(eng, "Tieets kieemj Quyx "), "Tiết kiệm Quỹ ");
     CHECK_EQ(simulate_direct_typing(eng, "truowngf "), "trường ");
     CHECK_EQ(simulate_direct_typing(eng, "dduowcj "), "được ");
     CHECK_EQ(simulate_direct_typing(eng, "quawn "), "quăn ");

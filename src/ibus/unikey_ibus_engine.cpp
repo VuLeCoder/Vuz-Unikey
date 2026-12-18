@@ -256,6 +256,12 @@ static void ibus_unikey_engine_reset(IBusEngine* engine) {
 static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval);
 static gboolean on_pending_commit_timeout(gpointer user_data);
 
+static void show_preedit(IBusEngine* engine, const std::string& word) {
+    IBusText* text = ibus_text_new_from_string(word.c_str());
+    ibus_text_append_attribute(text, IBUS_ATTR_TYPE_UNDERLINE, IBUS_ATTR_UNDERLINE_SINGLE, 0, -1);
+    ibus_engine_update_preedit_text(engine, text, g_utf8_strlen(word.c_str(), -1), TRUE);
+}
+
 static void flush_pending_commit(IBusUnikeyEngine* self) {
     EngineState* st = self->state;
     if (!st) return;
@@ -288,10 +294,7 @@ static void flush_pending_commit(IBusUnikeyEngine* self) {
             } else if (upd.preedit_text.empty()) {
                 ibus_engine_hide_preedit_text(engine);
             } else {
-                IBusText* txt = ibus_text_new_from_string(upd.preedit_text.c_str());
-                ibus_text_append_attribute(txt, IBUS_ATTR_TYPE_UNDERLINE,
-                                           IBUS_ATTR_UNDERLINE_SINGLE, 0, -1);
-                ibus_engine_update_preedit_text(engine, txt, g_utf8_strlen(upd.preedit_text.c_str(), -1), TRUE);
+                show_preedit(engine, upd.preedit_text);
             }
             continue;
         }
@@ -380,17 +383,12 @@ static gboolean process_engine_keyval(IBusUnikeyEngine* self, guint keyval) {
         return FALSE;
     }
 
-    // Preedit mode (has underline)
     if (st->config.output_mode == unikey::OutputMode::Preedit) {
         if (upd.word_finished) {
             ibus_engine_commit_text(engine, ibus_text_new_from_string(upd.preedit_text.c_str()));
             ibus_engine_hide_preedit_text(engine);
         } else {
-            IBusText* txt = ibus_text_new_from_string(upd.preedit_text.c_str());
-            ibus_text_append_attribute(txt, IBUS_ATTR_TYPE_UNDERLINE,
-                                       IBUS_ATTR_UNDERLINE_SINGLE, 0, -1);
-            ibus_engine_update_preedit_text(engine, txt,
-                                            g_utf8_strlen(upd.preedit_text.c_str(), -1), TRUE);
+            show_preedit(engine, upd.preedit_text);
         }
         return TRUE;
     }
@@ -474,10 +472,7 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
             if (upd.preedit_text.empty()) {
                 ibus_engine_hide_preedit_text(engine);
             } else {
-                IBusText* txt = ibus_text_new_from_string(upd.preedit_text.c_str());
-                ibus_text_append_attribute(txt, IBUS_ATTR_TYPE_UNDERLINE,
-                                           IBUS_ATTR_UNDERLINE_SINGLE, 0, -1);
-                ibus_engine_update_preedit_text(engine, txt, g_utf8_strlen(upd.preedit_text.c_str(), -1), TRUE);
+                show_preedit(engine, upd.preedit_text);
             }
             return TRUE;
         }
