@@ -14,6 +14,7 @@ struct SettingsWidgets {
     GtkComboBoxText* combo_charset = nullptr;
     GtkComboBoxText* combo_input_method = nullptr;
     GtkComboBoxText* combo_output_mode = nullptr;
+    OutputMode displayed_output_mode = OutputMode::DirectHybrid;
     GtkToggleButton* chk_modern_tone = nullptr;
     GtkToggleButton* chk_free_tone = nullptr;
     GtkToggleButton* chk_spell_check = nullptr;
@@ -83,7 +84,9 @@ void on_save_clicked(GtkButton*, gpointer data) {
 
     cfg.charset = static_cast<Charset>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_charset)));
     cfg.input_method = static_cast<InputMethod>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_input_method)));
-    cfg.output_mode = static_cast<OutputMode>(gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_output_mode)));
+    const auto selected_mode = static_cast<OutputMode>(
+        gtk_combo_box_get_active(GTK_COMBO_BOX(w->combo_output_mode)));
+    if (selected_mode != w->displayed_output_mode) cfg.output_mode = selected_mode;
     cfg.modern_tone = gtk_toggle_button_get_active(w->chk_modern_tone);
     cfg.free_tone = gtk_toggle_button_get_active(w->chk_free_tone);
     cfg.spell_check = gtk_toggle_button_get_active(w->chk_spell_check);
@@ -109,6 +112,8 @@ void on_save_clicked(GtkButton*, gpointer data) {
         show_message(w, GTK_MESSAGE_ERROR, "Không lưu được toàn bộ cấu hình và bảng gõ tắt.");
         return;
     }
+    w->displayed_output_mode = cfg.output_mode;
+    gtk_combo_box_set_active(GTK_COMBO_BOX(w->combo_output_mode), static_cast<int>(cfg.output_mode));
     notify_engine_reload();
     show_message(w, GTK_MESSAGE_INFO, "Đã lưu cấu hình và bảng gõ tắt.");
 }
@@ -174,6 +179,7 @@ GtkWidget* create_settings_window() {
     gtk_combo_box_text_append_text(w->combo_output_mode, "IBus Forward Key (Không gạch chân)");
     gtk_combo_box_text_append_text(w->combo_output_mode, "Preedit (Có gạch chân truyền thống)");
     gtk_combo_box_set_active(GTK_COMBO_BOX(w->combo_output_mode), static_cast<int>(cfg.output_mode));
+    w->displayed_output_mode = cfg.output_mode;
     gtk_grid_attach(GTK_GRID(grid), GTK_WIDGET(w->combo_output_mode), 1, 2, 1, 1);
 
     // Advanced checkboxes

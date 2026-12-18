@@ -25,9 +25,21 @@ struct EngineState {
     std::vector<guint> queued_keyvals;
 
     IBusPropList* prop_list = nullptr;
+    IBusPropList* mode_choices = nullptr; // Owned by the mode property in prop_list.
 };
 
 std::vector<IBusEngine*> g_active_engines;
+
+constexpr struct {
+    const char* key;
+    const char* label;
+    unikey::OutputMode mode;
+} output_modes[] = {
+    {"unikey.mode.hybrid", "Trực tiếp - Không gạch chân (Hybrid)", unikey::OutputMode::DirectHybrid},
+    {"unikey.mode.surrounding", "IBus Surrounding Text (Không gạch chân)", unikey::OutputMode::SurroundingText},
+    {"unikey.mode.forward", "IBus Forward Key (Không gạch chân)", unikey::OutputMode::ForwardKey},
+    {"unikey.mode.preedit", "Preedit (Có gạch chân)", unikey::OutputMode::Preedit},
+};
 
 void launch_settings() {
     GError* err = nullptr;
@@ -83,17 +95,12 @@ static void build_properties(IBusUnikeyEngine* self) {
 
     // Output Mode submenu (Direct No-Underline vs Preedit)
     IBusPropList* mode_menu = ibus_prop_list_new();
-    struct { const char* key; const char* label; unikey::OutputMode m; } modes[] = {
-        {"unikey.mode.hybrid", "Trực tiếp - Không gạch chân (Hybrid)", unikey::OutputMode::DirectHybrid},
-        {"unikey.mode.surrounding", "IBus Surrounding Text (Không gạch chân)", unikey::OutputMode::SurroundingText},
-        {"unikey.mode.forward", "IBus Forward Key (Không gạch chân)", unikey::OutputMode::ForwardKey},
-        {"unikey.mode.preedit", "Preedit (Có gạch chân)", unikey::OutputMode::Preedit},
-    };
-    for (const auto& item : modes) {
+    st->mode_choices = mode_menu;
+    for (const auto& item : output_modes) {
         ibus_prop_list_append(mode_menu, ibus_property_new(
             item.key, PROP_TYPE_RADIO, ibus_text_new_from_string(item.label),
             nullptr, nullptr, TRUE, TRUE,
-            st->config.output_mode == item.m ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED,
+            st->config.output_mode == item.mode ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED,
             nullptr));
     }
     ibus_prop_list_append(st->prop_list, ibus_property_new(
@@ -108,21 +115,29 @@ static void build_properties(IBusUnikeyEngine* self) {
 
 static void cancel_pending_commit(EngineState* st);
 
+static void apply_output_mode(IBusUnikeyEngine* self, unikey::OutputMode mode) {
+    EngineState* st = self->state;
+    if (st->config.output_mode == mode) return;
+
+    IBusEngine* engine = IBUS_ENGINE(self);
+    if (st->config.output_mode == unikey::OutputMode::Preedit) {
+        const auto word = st->engine.current_word_utf8();
+        ibus_engine_hide_preedit_text(engine);
+        if (!word.empty()) {
+            ibus_engine_commit_text(engine, ibus_text_new_from_string(word.c_str()));
+        }
+    }
+    cancel_pending_commit(st);
+    st->engine.reset();
+    st->config.output_mode = mode;
+    st->engine.set_config(st->config);
+}
+
 static void reload_engine_config(IBusUnikeyEngine* self) {
     EngineState* st = self->state;
     if (!st) return;
     auto config = unikey::ConfigManager::load_config();
-    if (st->config.output_mode != config.output_mode) {
-        IBusEngine* engine = IBUS_ENGINE(self);
-        if (st->config.output_mode == unikey::OutputMode::Preedit) {
-            const auto word = st->engine.current_word_utf8();
-            ibus_engine_hide_preedit_text(engine);
-            if (!word.empty()) {
-                ibus_engine_commit_text(engine, ibus_text_new_from_string(word.c_str()));
-            }
-        }
-        cancel_pending_commit(st);
-    }
+    apply_output_mode(self, config.output_mode);
     st->config = config;
     st->engine.set_config(st->config);
     st->engine.set_macros(unikey::ConfigManager::load_macros());
@@ -131,12 +146,21 @@ static void reload_engine_config(IBusUnikeyEngine* self) {
     ibus_engine_register_properties(IBUS_ENGINE(self), st->prop_list);
 }
 
-static void select_output_mode(unikey::OutputMode mode) {
+static void select_output_mode(IBusUnikeyEngine* self, unikey::OutputMode mode) {
     auto config = unikey::ConfigManager::load_config();
-    if (config.output_mode == mode) return;
     config.output_mode = mode;
     if (unikey::ConfigManager::save_config(config)) {
-        ibus_unikey_reload_all();
+        for (auto* engine : g_active_engines) {
+            apply_output_mode(reinterpret_cast<IBusUnikeyEngine*>(engine), mode);
+        }
+    }
+
+    // Refresh these radio items in place so the desktop menu keeps its selection group.
+    auto* choices = self->state->mode_choices;
+    for (guint i = 0; auto* choice = ibus_prop_list_get(choices, i); ++i) {
+        ibus_property_set_state(choice, self->state->config.output_mode == output_modes[i].mode
+            ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED);
+        ibus_engine_update_property(IBUS_ENGINE(self), choice);
     }
 }
 
@@ -201,7 +225,7 @@ static void ibus_unikey_engine_focus_in(IBusEngine* engine) {
     IBusUnikeyEngine* self = reinterpret_cast<IBusUnikeyEngine*>(engine);
     cancel_pending_commit(self->state);
     self->state->engine.reset();
-    ibus_engine_register_properties(engine, self->state->prop_list);
+    reload_engine_config(self);
     IBUS_ENGINE_CLASS(ibus_unikey_engine_parent_class)->focus_in(engine);
 }
 
@@ -467,10 +491,16 @@ static gboolean ibus_unikey_engine_process_key_event(IBusEngine* engine,
 static void ibus_unikey_engine_property_activate(IBusEngine* engine,
                                                  const gchar* prop_name,
                                                  guint prop_state) {
-    (void)prop_state;
     IBusUnikeyEngine* self = reinterpret_cast<IBusUnikeyEngine*>(engine);
     EngineState* st = self->state;
     std::string name(prop_name ? prop_name : "");
+
+    for (const auto& item : output_modes) {
+        if (name == item.key) {
+            if (prop_state == PROP_STATE_CHECKED) select_output_mode(self, item.mode);
+            return;
+        }
+    }
 
     if (name == "unikey.im.telex") {
         st->config.input_method = unikey::InputMethod::Telex;
@@ -484,14 +514,6 @@ static void ibus_unikey_engine_property_activate(IBusEngine* engine,
         st->config.input_method = unikey::InputMethod::Viqr;
         st->engine.set_config(st->config);
         unikey::ConfigManager::save_config(st->config);
-    } else if (name == "unikey.mode.hybrid") {
-        select_output_mode(unikey::OutputMode::DirectHybrid);
-    } else if (name == "unikey.mode.surrounding") {
-        select_output_mode(unikey::OutputMode::SurroundingText);
-    } else if (name == "unikey.mode.forward") {
-        select_output_mode(unikey::OutputMode::ForwardKey);
-    } else if (name == "unikey.mode.preedit") {
-        select_output_mode(unikey::OutputMode::Preedit);
     } else if (name == "unikey.settings") {
         launch_settings();
     }
