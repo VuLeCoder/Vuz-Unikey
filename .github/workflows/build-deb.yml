@@ -37,3 +37,49 @@ jobs:
           name: vuz-unikey-ubuntu-24.04-amd64
           path: build/deb/vuz-unikey_*_amd64.deb
           if-no-files-found: error
+
+  publish-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: build-deb
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vuz-unikey-ubuntu-24.04-amd64
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          package="vuz-unikey_${RELEASE_TAG#v}_amd64.deb"
+          test -f "dist/$package" || {
+            echo "Tag $RELEASE_TAG does not match the version of the built package."
+            exit 1
+          }
+
+          cat > release-notes.md <<EOF_NOTES
+          ## Vuz Unikey $RELEASE_TAG
+
+          Bộ gõ tiếng Việt cho Ubuntu 24.04 LTS (amd64), hỗ trợ Telex, VNI, VIQR và chế độ Hybrid không gạch chân.
+
+          ### Cài đặt
+
+          Tải \`$package\` trong mục **Assets**. Mở terminal trong thư mục tải xuống rồi chạy:
+
+          \`\`\`bash
+          sudo apt install ./$package
+          ibus write-cache
+          ibus restart
+          \`\`\`
+
+          Sau đó mở **Settings → Keyboard → Input Sources** và thêm **Vietnamese → Vuz Unikey**.
+          EOF_NOTES
+
+          gh release create "$RELEASE_TAG" "dist/$package" \
+            --verify-tag --title "Vuz Unikey $RELEASE_TAG" --notes-file release-notes.md
