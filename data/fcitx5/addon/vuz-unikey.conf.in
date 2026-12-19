@@ -1,0 +1,7 @@
+[Addon]
+Name=Vuz Unikey
+Category=InputMethod
+Version=@PROJECT_VERSION@
+Library=vuz-unikey-fcitx5
+Type=SharedLibrary
+OnDemand=True

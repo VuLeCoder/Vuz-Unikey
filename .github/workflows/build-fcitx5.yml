@@ -1,0 +1,32 @@
+name: Build native Fcitx5 addon
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Fcitx5 development dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libfcitx5core-dev libfcitx5utils-dev
+      - name: Configure
+        run: cmake -S . -B build/fcitx5 -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DVUZ_BUILD_IBUS=OFF -DVUZ_BUILD_GUI=OFF -DVUZ_BUILD_FCITX5=ON
+      - name: Build
+        run: cmake --build build/fcitx5 --parallel
+      - name: Test
+        run: ctest --test-dir build/fcitx5 --output-on-failure
+      - name: Stage installation
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build/fcitx5
+          find stage -type f
+          test -n "$(find stage -name vuz-unikey-fcitx5.so -print -quit)"
+          test -f stage/usr/share/fcitx5/addon/vuz-unikey.conf
+          test -f stage/usr/share/fcitx5/inputmethod/vuz-unikey.conf
