@@ -1,8 +1,8 @@
 # Vuz Unikey
 
-Vuz Unikey là bộ gõ tiếng Việt cho Ubuntu, tích hợp với IBus trên cả X11 và Wayland. Mặc định, bộ gõ dùng **Telex**, bảng mã **Unicode (UTF-8)** và chế độ **Hybrid** để hiển thị chữ trực tiếp, không gạch chân từ đang gõ.
+Vuz Unikey là bộ gõ tiếng Việt cho Ubuntu, tích hợp với IBus trên X11 và Wayland, cùng backend Fcitx5 thử nghiệm. Mặc định, bộ gõ dùng **Telex**, bảng mã **Unicode (UTF-8)** và chế độ **Hybrid** để hiển thị chữ trực tiếp, không gạch chân từ đang gõ.
 
-**Phiên bản** 1.0.1 · **Tác giả** VuzLe
+**Phiên bản** 1.0.3 · **Tác giả** VuzLe
 
 ## Tính năng
 
@@ -21,14 +21,42 @@ Trong menu IBus, mở **Chế độ gõ** để chọn cách bộ gõ cập nh�
 | IBus Forward Key | Gửi phím Backspace qua IBus để sửa chữ đã nhập. |
 | Preedit | Gạch chân từ đang soạn. Có thể thử chế độ này nếu ứng dụng bị lặp hoặc mất chữ khi gõ trực tiếp. |
 
-## Cài đặt trên Ubuntu
+## Fcitx5 (thử nghiệm)
+
+Backend native Fcitx5 dùng chung core C++20 với IBus. Không cần tắt Fcitx5, chuyển IM framework, cấp quyền nhóm `input` hay sử dụng `/dev/uinput`.
+
+Ubuntu 24.04 LTS, Fcitx5 5.1 trở lên:
+
+```bash
+sudo apt install build-essential cmake libfcitx5core-dev libfcitx5utils-dev
+cmake -S . -B build/fcitx5 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr -DVUZ_BUILD_FCITX5=ON \
+    -DVUZ_BUILD_IBUS=OFF -DVUZ_BUILD_GUI=OFF
+cmake --build build/fcitx5 --parallel
+ctest --test-dir build/fcitx5 --output-on-failure
+sudo cmake --install build/fcitx5
+fcitx5 -rd
+```
+
+Mở `fcitx5-configtool`, bỏ chọn **Only Show Current Language** nếu cần, tìm **Vuz Unikey**, thêm vào danh sách input method. Chuyển qua lại với Pinyin/Rime bằng phím chuyển input method hiện có của bạn.
+
+- Mặc định Telex, Unicode NFC. Cấu hình dùng chung tại `${XDG_CONFIG_HOME:-$HOME/.config}/unikey-ubuntu/config.ini`; gõ tắt ở `macros.txt`. Đổi `input_method` thành 0/1/2 tương ứng Telex/VNI/VIQR; chuyển khỏi Vuz Unikey rồi quay lại để nạp cấu hình.
+- `output_mode=0` (Hybrid) hoặc `1` dùng Surrounding Text do Fcitx5 cung cấp khi khả dụng; không gửi Backspace giả. Nếu dữ liệu trước con trỏ đã cũ, backend giữ phím gốc và chuyển sang preedit ở từ sau. `output_mode=3` dùng Preedit; `2` cũng dùng Preedit thay vì Forward Key.
+- Unicode tổ hợp dùng Preedit; TCVN3/VNI Windows không dùng được với Fcitx5 commit UTF-8, sẽ được chuyển về Unicode. Ứng dụng không hỗ trợ cả surrounding text lẫn preedit sẽ nhận phím gốc.
+- Khi cần cài GUI chung, bật `VUZ_BUILD_GUI=ON` và cài `pkg-config libgtk-3-dev`. Cài đặt bằng CMake như trên, không dùng script cài dành cho IBus.
+
+Gỡ addon: kiểm tra `build/fcitx5/install_manifest.txt`, sau đó xóa đúng các file addon/registration đã ghi trong đó và chạy `fcitx5 -rd`. Không cần gỡ Fcitx5.
+
+Backend mới cần kiểm thử thực tế trên GTK, Qt, Chromium, terminal và Wayland/X11. Đặc biệt thử gõ nhanh, chuyển input method, selection, Backspace và phím tắt.
+
+## Cài đặt trên Ubuntu (IBus)
 
 ### Cài từ gói .deb
 
 Gói `amd64` được build trên Ubuntu 24.04 LTS. Mở terminal trong thư mục chứa gói rồi chạy:
 
 ```bash
-sudo apt install ./vuz-unikey_1.0.1_amd64.deb
+sudo apt install ./vuz-unikey_1.0.3_amd64.deb
 ibus write-cache
 ibus restart
 ```
