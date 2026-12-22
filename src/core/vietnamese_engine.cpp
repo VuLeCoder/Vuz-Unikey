@@ -515,8 +515,9 @@ EngineUpdate VietnameseEngine::make_diff_update(const std::u32string& old_u32,
     }
 
     upd.backspace_count = static_cast<int>(old_u32.size() - common);
-    if (upd.backspace_count && config_.output_mode == OutputMode::DirectHybrid &&
-        config_.charset == Charset::Unicode) {
+    if (upd.backspace_count && config_.charset == Charset::Unicode &&
+        (config_.output_mode == OutputMode::DirectHybrid ||
+         config_.output_mode == OutputMode::SurroundingText)) {
         upd.replaced_utf8 = CharsetConverter::u32_to_utf8(old_u32.substr(common));
     }
     std::string append_utf8 = CharsetConverter::u32_to_utf8(new_u32.substr(common));

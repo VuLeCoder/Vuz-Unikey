@@ -1,4 +1,5 @@
 #include "platform/key_sender.h"
+#include "core/vietnamese_engine.h"
 #include <cstdlib>
 
 // Mock the IBus client without injecting keys into the desktop.
@@ -84,4 +85,23 @@ int main() {
     check(true);
     check(false);
     g_object_unref(surrounding);
+
+    // Exercise real Telex updates, including consecutive and multi-character edits.
+    unikey::VietnameseEngine core;
+    unikey::UnikeyConfig config;
+    config.output_mode = unikey::OutputMode::SurroundingText;
+    core.set_config(config);
+    sender.reset_replacement();
+    int replacements = 0;
+    for (char key : std::string("ees vieetj")) {
+        const auto before = core.current_word_utf8();
+        edit = core.process_key(key);
+        if (!edit.backspace_count) continue;
+        surrounding = ibus_text_new_from_string(before.c_str());
+        anchor = cursor = ibus_text_get_length(surrounding);
+        check(true, config.output_mode);
+        ++replacements;
+        g_object_unref(surrounding);
+    }
+    if (replacements != 4) std::abort();
 }
