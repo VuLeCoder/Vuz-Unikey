@@ -93,6 +93,14 @@ jobs:
 
           - Sửa lỗi lặp chữ khi gõ tiếng Việt ở chế độ Hybrid trong Vuz Space và các ứng dụng WebKitGTK chạy trên X11. Ví dụ, gõ `Tieengs Vieetj dduowcj.` hiển thị `Tiếng Việt được.` mà không gạch chân.
           EOF_NOTES
+          elif [[ "$RELEASE_TAG" == v1.0.4 ]]; then
+            cat >> release-notes.md <<'EOF_NOTES'
+
+          ### Thay đổi trong v1.0.4
+
+          - Sửa logic xóa văn bản quanh con trỏ (surrounding-text) cho chế độ `SurroundingText` với bảng mã Unicode, giúp cập nhật và thay thế ký tự Telex liên tiếp chính xác hơn thay vì phải rơi về xóa bằng phím giả lập.
+          - Bổ sung test kiểm tra các trường hợp cập nhật Telex liên tiếp và nhiều ký tự ở chế độ `SurroundingText`.
+          EOF_NOTES
           fi
 
           cat >> release-notes.md <<EOF_NOTES
