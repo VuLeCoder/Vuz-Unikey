@@ -100,6 +100,7 @@ bool KeySender::init_xtest() {
 
 void KeySender::refresh_focused_client() {
     webkit_gtk_ = false;
+    vuz_myspace_ = false;
     if (is_wayland_ || !x11_display_) return;
 
     auto* display = static_cast<Display*>(x11_display_);
@@ -125,8 +126,13 @@ void KeySender::refresh_focused_client() {
     if (data) XFree(data);
     if (!pid) return;
 
+    const std::string process_dir = "/proc/" + std::to_string(pid);
+    std::ifstream comm(process_dir + "/comm");
+    std::string process_name;
+    vuz_myspace_ = std::getline(comm, process_name) && process_name == "vuz-myspace";
+
     // Check loaded libraries once per focus change, outside the keystroke path.
-    std::ifstream maps("/proc/" + std::to_string(pid) + "/maps");
+    std::ifstream maps(process_dir + "/maps");
     std::string line;
     while (std::getline(maps, line)) {
         if (line.find("/libwebkit2gtk-") != std::string::npos ||
@@ -208,7 +214,10 @@ bool KeySender::send_backspaces(IBusEngine* engine, OutputMode mode, const Engin
     if (count <= 0 || mode == OutputMode::Preedit) return false;
 
     // WebKitGTK can report matching surrounding text but ignore its deletion.
-    if (mode == OutputMode::DirectHybrid && webkit_gtk_ && send_xtest_backspaces(count)) {
+    // In Surrounding Text mode, limit the X11 workaround to Vuz MySpace.
+    const bool prefer_xtest = (mode == OutputMode::DirectHybrid && webkit_gtk_) ||
+                              (mode == OutputMode::SurroundingText && vuz_myspace_);
+    if (prefer_xtest && send_xtest_backspaces(count)) {
         reset_replacement();
         return true;
     }

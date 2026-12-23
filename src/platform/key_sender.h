@@ -34,6 +34,7 @@ private:
     unsigned int x11_bs_keycode_ = 0;
     bool is_wayland_ = false;
     bool webkit_gtk_ = false;
+    bool vuz_myspace_ = false;
 
     std::string last_replacement_;
     guint replacement_start_ = 0;

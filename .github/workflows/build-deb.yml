@@ -101,6 +101,14 @@ jobs:
           - Sửa logic xóa văn bản quanh con trỏ (surrounding-text) cho chế độ `SurroundingText` với bảng mã Unicode, giúp cập nhật và thay thế ký tự Telex liên tiếp chính xác hơn thay vì phải rơi về xóa bằng phím giả lập.
           - Bổ sung test kiểm tra các trường hợp cập nhật Telex liên tiếp và nhiều ký tự ở chế độ `SurroundingText`.
           EOF_NOTES
+          elif [[ "$RELEASE_TAG" == v1.0.5 ]]; then
+            cat >> release-notes.md <<'EOF_NOTES'
+
+          ### Sửa lỗi trong v1.0.5
+
+          - Sửa lỗi lặp ký tự khi gõ tiếng Việt trong Vuz Space trên X11 bằng chế độ **IBus Surrounding Text**. Ví dụ, gõ `Tieengs Vieetj dduowcj.` sẽ hiển thị `Tiếng Việt được.`.
+          - Bản sửa áp dụng cho Vuz Space trên X11, nơi WebKitGTK có thể bỏ qua yêu cầu xóa ký tự trước con trỏ từ IBus.
+          EOF_NOTES
           fi
 
           cat >> release-notes.md <<EOF_NOTES

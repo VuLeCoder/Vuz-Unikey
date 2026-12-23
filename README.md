@@ -2,7 +2,7 @@
 
 Vuz Unikey là bộ gõ tiếng Việt cho Ubuntu, tích hợp với IBus trên cả X11 và Wayland. Mặc định, bộ gõ dùng **Telex**, bảng mã **Unicode (UTF-8)** và chế độ **Hybrid** để hiển thị chữ trực tiếp, không gạch chân từ đang gõ.
 
-**Phiên bản** 1.0.4 · **Tác giả** VuzLe
+**Phiên bản** 1.0.5 · **Tác giả** VuzLe
 
 ## Tính năng
 
@@ -28,7 +28,7 @@ Trong menu IBus, mở **Chế độ gõ** để chọn cách bộ gõ cập nh�
 Gói `amd64` được build trên Ubuntu 24.04 LTS. Mở terminal trong thư mục chứa gói rồi chạy:
 
 ```bash
-sudo apt install ./vuz-unikey_1.0.4_amd64.deb
+sudo apt install ./vuz-unikey_1.0.5_amd64.deb
 ibus write-cache
 ibus restart
 ```
